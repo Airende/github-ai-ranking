@@ -1,0 +1,22 @@
+# 本地密钥
+.env
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# 数据与日志
+data/*.db
+data/*.db-wal
+data/*.db-shm
+*.log
+
+# 系统
+.DS_Store
+
+# 工作区内部记录
+.workbuddy/

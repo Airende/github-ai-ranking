@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI GitHub 涨星榜 · 发现每日最受关注的 AI 开源项目</title>
+  <meta name="description" content="面向 AI 领域的 GitHub 涨星排行榜：日榜、周榜、月榜、上升最快、新星榜与 8 大分类榜，中文摘要一眼读懂，支持全库搜索、可玩性筛选、7 天柱状图、随机逛逛与个人收藏夹。">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F4F6F9">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230A84FF'/%3E%3Cpath d='M14 42l11-12 8 7 16-18' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M38 19h11v11' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <script>
+    /* 首屏前同步主题，避免深浅色闪烁 */
+    (function () {
+      try {
+        var t = localStorage.getItem("aihn-theme");
+        if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#rank-panel">跳到榜单列表</a>
+
+  <!-- ========== 顶部固定导航栏 ========== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <polyline points="3 17 9 11 13 15 21 7"/>
+            <polyline points="15 7 21 7 21 13"/>
+          </svg>
+        </span>
+        <h1 class="brand-title">AI GitHub 涨星榜</h1>
+      </div>
+
+      <nav class="main-tabs" aria-label="视图切换">
+        <button type="button" class="main-tab is-active" data-view="rank" aria-current="page">排行榜</button>
+        <button type="button" class="main-tab" data-view="fav">
+          收藏夹<span class="tab-count" id="favCount" aria-label="已收藏 0 个项目">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <p class="update-time">
+          <span class="update-label">上次更新</span>
+          <time id="lastUpdate" datetime="2026-12-17T09:42:00+08:00" title="上次更新时间：2026-12-17 09:42">2026-12-17 09:42</time>
+        </p>
+        <button type="button" class="btn-refresh" id="refreshBtn" aria-label="立即更新榜单数据" title="立即更新榜单数据">
+          <svg class="ico ico-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+          <span class="btn-refresh-text">立即更新</span>
+        </button>
+        <button type="button" class="icon-btn" id="themeBtn" aria-label="深色模式" aria-pressed="false" title="切换到深色模式">
+          <svg class="ico ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <svg class="ico ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="4"/>
+            <line x1="12" y1="2" x2="12" y2="4.5"/>
+            <line x1="12" y1="19.5" x2="12" y2="22"/>
+            <line x1="4.93" y1="4.93" x2="6.7" y2="6.7"/>
+            <line x1="17.3" y1="17.3" x2="19.07" y2="19.07"/>
+            <line x1="2" y1="12" x2="4.5" y2="12"/>
+            <line x1="19.5" y1="12" x2="22" y2="12"/>
+            <line x1="4.93" y1="19.07" x2="6.7" y2="17.3"/>
+            <line x1="17.3" y1="6.7" x2="19.07" y2="4.93"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- ========== 一级榜单切换 + 筛选区 ========== -->
+    <section class="toolbar" aria-label="一级榜单切换与筛选">
+      <div class="board-rail-wrap" id="boardRailWrap">
+        <div class="board-rail" id="boardRail" role="group" aria-label="一级榜单：日榜、周榜、月榜与 8 个 AI 分类榜">
+          <button type="button" class="board-tab is-active" data-board="daily" aria-pressed="true">日榜</button>
+          <button type="button" class="board-tab" data-board="weekly" aria-pressed="false">周榜</button>
+          <button type="button" class="board-tab" data-board="monthly" aria-pressed="false">月榜</button>
+          <button type="button" class="board-tab" data-board="rising" aria-pressed="false">上升最快</button>
+          <button type="button" class="board-tab" data-board="newstar" aria-pressed="false">新星榜</button>
+          <span class="board-divider" aria-hidden="true"></span>
+          <button type="button" class="board-tab" data-board="agent" aria-pressed="false">Agent/智能体</button>
+          <button type="button" class="board-tab" data-board="multimodal" aria-pressed="false">视频/图像/音频</button>
+          <button type="button" class="board-tab" data-board="productivity" aria-pressed="false">办公与效率</button>
+          <button type="button" class="board-tab" data-board="devtools" aria-pressed="false">开发与编程工具</button>
+          <button type="button" class="board-tab" data-board="inference" aria-pressed="false">模型与推理优化</button>
+          <button type="button" class="board-tab" data-board="gaming" aria-pressed="false">AI 游戏与交互</button>
+          <button type="button" class="board-tab" data-board="rag" aria-pressed="false">知识库/RAG</button>
+          <button type="button" class="board-tab" data-board="learning" aria-pressed="false">学习资料/精选合集</button>
+        </div>
+      </div>
+
+      <div class="toolbar-row">
+        <div class="toolbar-filters">
+          <label class="search" for="searchInput">
+            <svg class="ico ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <circle cx="11" cy="11" r="7"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="search" id="searchInput" placeholder="搜索项目名、简介或标签" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="在当前榜单中搜索项目名、简介或标签">
+            <kbd aria-hidden="true">/</kbd>
+            <button type="button" class="search-clear" id="searchClear" aria-label="清空搜索">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </label>
+
+          <button type="button" class="lib-toggle" id="libToggle" aria-pressed="false" hidden title="不限当前榜单，在全部 AI 项目中搜索（按近 7 天新增排序）">全库搜索</button>
+
+          <label class="toggle" for="newOnly">
+            <input type="checkbox" id="newOnly" class="sr-only">
+            <span class="toggle-ui" aria-hidden="true">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            </span>
+            <span class="toggle-text">仅看本榜新上榜</span>
+          </label>
+
+          <label class="toggle" for="favOnly">
+            <input type="checkbox" id="favOnly" class="sr-only">
+            <span class="toggle-ui" aria-hidden="true">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            </span>
+            <span class="toggle-text">仅看已收藏</span>
+          </label>
+
+          <label class="select-wrap" for="langFilter">
+            <span class="sr-only">按编程语言筛选</span>
+            <select id="langFilter" aria-label="按编程语言筛选">
+              <option value="">全部语言</option>
+            </select>
+            <svg class="ico ico-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </label>
+        </div>
+      </div>
+
+      <div class="feat-filter" id="featFilter" role="group" aria-label="按可玩性特征筛选" hidden></div>
+    </section>
+
+    <!-- ========== 榜单变化播报 ========== -->
+    <section class="brief" id="briefBar" aria-live="polite" hidden></section>
+
+    <!-- ========== 列表头部 ========== -->
+    <section class="list-head" aria-label="榜单信息">
+      <div class="list-head-left">
+        <p class="eyebrow" id="listEyebrow">DAILY TRENDING</p>
+        <h2 class="list-title" id="listTitle">日榜 · Top 20</h2>
+      </div>
+      <div class="list-head-right">
+        <p class="list-meta" id="listMeta">对比昨日榜单 · 20 个项目 · 6 个新上榜</p>
+        <span class="demo-chip" title="当前展示内置示例数据，尚未连上本地后端；在项目目录启动后端后刷新页面即可看到真实榜单。">演示数据</span>
+        <button type="button" class="btn-ghost" id="randomBtn" title="从全库 AI 项目中随机抽一个，看看有什么好玩的">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>
+          </svg>
+          <span>随机逛逛</span>
+        </button>
+        <button type="button" class="btn-ghost" id="exportBtn" hidden>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>导出备份</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ========== 榜单列表 ========== -->
+    <section id="rank-panel" class="panel" aria-label="项目榜单">
+      <ol class="rank-list" id="rankList"></ol>
+      <div class="empty" id="emptyState" hidden></div>
+
+      <!-- NOSCRIPT_START -->
+      <noscript>
+        <div class="noscript">
+          <p class="noscript-note">本工具是交互式榜单，需要启用 JavaScript 才能使用筛选、搜索与收藏功能。以下为日榜 Top 20 的静态快照：</p>
+          <ol class="noscript-list">
+            <li><span class="ns-rank">#1</span><div><p class="ns-name">Wan-Video/Wan2.2</p><p class="ns-desc">阿里通义万相开源的视频生成模型，支持文生视频、图生视频与首尾帧控制，新版本引入混合专家架构，画面质感与运动连贯性进一步提升，消费级显卡也能跑。</p></div><span class="ns-stat">本周期 +1.4k · 总 24.6k</span></li>
+            <li><span class="ns-rank">#2</span><div><p class="ns-name">index-tts/index-tts</p><p class="ns-desc">开源的零样本语音合成模型，只需几秒参考音频就能克隆音色与说话风格，中文自然度高、韵律稳定，适合有声书、视频旁白与数字人配音等场景。</p></div><span class="ns-stat">本周期 +1.2k · 总 23.8k</span></li>
+            <li><span class="ns-rank">#3</span><div><p class="ns-name">google-gemini/gemini-cli</p><p class="ns-desc">Google 开源的终端 AI 编程助手，能读取项目代码、生成改动并执行命令，支持超长上下文与 MCP 扩展，个人账号即可免费使用，上手门槛很低。</p></div><span class="ns-stat">本周期 +980 · 总 79.5k</span></li>
+            <li><span class="ns-rank">#4</span><div><p class="ns-name">mem0ai/mem0</p><p class="ns-desc">给 AI 助手加装长期记忆的开源记忆层，自动从对话中提取、更新和检索用户偏好与历史事实，支持多种向量库与图数据库，让智能体越用越懂你。</p></div><span class="ns-stat">本周期 +860 · 总 43.5k</span></li>
+            <li><span class="ns-rank">#5</span><div><p class="ns-name">microsoft/markitdown</p><p class="ns-desc">微软开源的文档转 Markdown 工具，一条命令就能把 PDF、Word、PPT、Excel、图片与网页转成结构化文本，是给大模型准备资料时最常用的预处理利器。</p></div><span class="ns-stat">本周期 +790 · 总 83.5k</span></li>
+            <li><span class="ns-rank">#6</span><div><p class="ns-name">browser-use/browser-use</p><p class="ns-desc">让 AI 直接操作浏览器的开源框架，把网页元素转换成模型容易理解的结构，自动完成点击、填表与信息采集，适合搭建网页自动化流程与浏览器智能体。</p></div><span class="ns-stat">本周期 +720 · 总 69.5k</span></li>
+            <li><span class="ns-rank">#7</span><div><p class="ns-name">sst/opencode</p><p class="ns-desc">界面精致的开源终端编程智能体，核心用 Go 编写，模型供应商可以自由切换，支持客户端与服务端分离，给喜欢命令行的开发者带来流畅的结对编程体验。</p></div><span class="ns-stat">本周期 +690 · 总 33.5k</span></li>
+            <li><span class="ns-rank">#8</span><div><p class="ns-name">upstash/context7</p><p class="ns-desc">为编程助手实时提供最新文档的 MCP 服务，把过时的模型记忆换成按版本检索的官方文档与代码示例，明显减少依赖版本不匹配导致的低级错误。</p></div><span class="ns-stat">本周期 +640 · 总 39.2k</span></li>
+            <li><span class="ns-rank">#9</span><div><p class="ns-name">microsoft/OmniParser</p><p class="ns-desc">把界面截图解析成可交互元素的视觉工具，能识别按钮、图标与文字位置并输出结构化描述，常被用作电脑操作类智能体的眼睛，提升点击与定位准确率。</p></div><span class="ns-stat">本周期 +590 · 总 17.4k</span></li>
+            <li><span class="ns-rank">#10</span><div><p class="ns-name">OpenHands/OpenHands</p><p class="ns-desc">开源的软件工程智能体，能在隔离沙箱中读写代码、执行命令、运行测试并提交改动，像一名远程实习工程师，适合自动修复缺陷与处理重复开发任务。</p></div><span class="ns-stat">本周期 +560 · 总 63.5k</span></li>
+            <li><span class="ns-rank">#11</span><div><p class="ns-name">RVC-Boss/GPT-SoVITS</p><p class="ns-desc">开箱即用的少样本语音克隆工具，几分钟录音就能训练出音色自然的中文或英文语音模型，自带网页界面与推理集成，适合配音、有声书与短视频制作。</p></div><span class="ns-stat">本周期 +520 · 总 49.5k</span></li>
+            <li><span class="ns-rank">#12</span><div><p class="ns-name">jingyaogong/minimind</p><p class="ns-desc">从零手写并训练一个小参数语言模型的中文教程项目，只用少量算力与公开数据就能走完预训练和指令微调全流程，讲解细致，适合动手理解大模型训练。</p></div><span class="ns-stat">本周期 +480 · 总 37.2k</span></li>
+            <li><span class="ns-rank">#13</span><div><p class="ns-name">unslothai/unsloth</p><p class="ns-desc">主打高效微调的开源框架，让单张消费级显卡也能跑通大模型的 QLoRA 与全参数微调，训练速度比传统方案快数倍、显存占用大幅降低，笔记本也能上手。</p></div><span class="ns-stat">本周期 +450 · 总 46.5k</span></li>
+            <li><span class="ns-rank">#14</span><div><p class="ns-name">microsoft/TinyTroupe</p><p class="ns-desc">微软开源的角色模拟沙盒，用大模型驱动具有性格与记忆的虚拟人物，可模拟用户访谈、头脑风暴与市场调研，也适合当作互动叙事和游戏原型工具。</p></div><span class="ns-stat">本周期 +420 · 总 8.2k</span></li>
+            <li><span class="ns-rank">#15</span><div><p class="ns-name">Skyvern-AI/skyvern</p><p class="ns-desc">用大模型理解网页并驱动浏览器的自动化工具，擅长处理验证码、动态表单等传统脚本难以应对的流程，适合招聘投递、保险报价等网页批量操作场景。</p></div><span class="ns-stat">本周期 +390 · 总 16.5k</span></li>
+            <li><span class="ns-rank">#16</span><div><p class="ns-name">labring/FastGPT</p><p class="ns-desc">开源的 AI 应用与知识库编排平台，把文档上传、向量检索、工作流画布与模型配置整合在一起，提供可视化调试界面，适合企业快速搭建专属知识库问答。</p></div><span class="ns-stat">本周期 +360 · 总 27.5k</span></li>
+            <li><span class="ns-rank">#17</span><div><p class="ns-name">exo-explore/exo</p><p class="ns-desc">把家里的笔记本、旧手机和台式机组成分布式推理集群的工具，按设备算力自动切分模型，显存不够也能合起来跑更大的模型，概念很酷、社区非常活跃。</p></div><span class="ns-stat">本周期 +330 · 总 29.8k</span></li>
+            <li><span class="ns-rank">#18</span><div><p class="ns-name">topoteretes/cognee</p><p class="ns-desc">把知识图谱与向量检索结合起来的 AI 记忆框架，几条代码就能为智能体建立可查询的知识网络，支持从文档与对话中持续抽取并关联信息，扩展性强。</p></div><span class="ns-stat">本周期 +310 · 总 8.6k</span></li>
+            <li><span class="ns-rank">#19</span><div><p class="ns-name">mendableai/firecrawl</p><p class="ns-desc">面向 AI 应用的网页抓取与转换服务，能把整站页面转成干净的 Markdown 或结构化数据，自动处理动态渲染与反爬限制，是给大模型补充网页资料的常用工具。</p></div><span class="ns-stat">本周期 +295 · 总 46.2k</span></li>
+            <li><span class="ns-rank">#20</span><div><p class="ns-name">karpathy/nanoGPT</p><p class="ns-desc">Andrej Karpathy 写的最小可训练 GPT 实现，代码简洁到可以一口气读完，支持在莎士比亚文本或 GPT-2 权重上复现训练，是读懂 Transformer 的经典入口。</p></div><span class="ns-stat">本周期 +270 · 总 44.5k</span></li>
+          </ol>
+        </div>
+      </noscript>
+      <!-- NOSCRIPT_END -->
+    </section>
+  </main>
+
+  <!-- ========== 页脚 ========== -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <p><strong>AI GitHub 涨星榜</strong> · 平级一级榜单（日 / 周 / 月 / 上升最快 / 新星榜 + 8 个 AI 分类榜），各自独立 Top 20 与周期快照 · <span id="sourceDemo">当前为内置演示数据</span><span id="sourceLive" hidden>数据来源 GitHub Trending / GitHub API / DeepSeek 中文摘要与可玩性特征，每日自动更新</span> · 支持全库搜索、7 天柱状图、变化播报、随机逛逛 · 收藏与备注保存在本机浏览器</p>
+      <p class="footer-meta">v2.1 · FastAPI + SQLite</p>
+    </div>
+  </footer>
+
+  <!-- 随机发现弹层 -->
+  <div class="modal" id="randomModal" hidden>
+    <div class="modal-backdrop" data-close-modal="random"></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="randomTitle">
+      <button type="button" class="modal-close" data-close-modal="random" aria-label="关闭">×</button>
+      <div id="randomBody"></div>
+    </div>
+  </div>
+
+  <!-- 顶部轻提示区（aria-live） -->
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="false"></div>
+  <!-- 供读屏软件播报筛选结果 -->
+  <p class="sr-only" id="liveStatus" aria-live="polite" aria-atomic="true"></p>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

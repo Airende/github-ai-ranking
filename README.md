@@ -1,0 +1,116 @@
+# AI GitHub 涨星榜
+
+面向 AI 领域的 GitHub 涨星排行榜：**13 个平级的一级榜单**（日榜 / 周榜 / 月榜 / 上升最快 / 新星榜 + 8 个 AI 分类榜），每个榜单独立的 Top 20、独立的周期快照（排名升降 / 新上榜）、DeepSeek 中文摘要、搜索筛选与收藏夹。
+
+除榜单外还有一组「找好玩项目」的能力：**全库搜索**（在全部 AI 项目里搜，不限当前榜）、**可玩性筛选**（有 Demo / 本地可跑 / 免 API Key / 扩展·MCP / 完整应用 / 支持中文，由 DeepSeek 读 README 打标）、**7 天迷你柱状图**（看是今天刚爆还是连续热了一周）、**本榜变化播报**、**随机逛逛**、**URL 记住当前榜单**（`#board=xxx` 可分享）。
+
+## 快速开始
+
+```bash
+cd /Users/google/Desktop/github排行榜
+uv venv .venv --python 3.13
+uv pip install --python .venv/bin/python -r requirements.txt
+
+cp .env.example .env        # 填入 GITHUB_TOKEN 与 LLM_API_KEY
+
+# 首次采集真实数据（约 4–7 分钟：Trending + Search + Star 历史 + DeepSeek 摘要）
+.venv/bin/python -m backend.update
+
+# 启动服务（前端 + API 同一端口）
+.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+浏览器打开 <http://127.0.0.1:8000/>。也可以直接双击 `index.html`（没有后端时自动退回内置演示数据，标签显示「演示数据」）。
+
+## 数据口径（全部为真实数据）
+
+| 榜单 | 涨星口径（`growth`） | 排名依据 |
+| :--- | :--- | :--- |
+| 日榜 | 截至昨日（UTC）最近 **1 个完整自然日** 的新增 Star | 本榜涨星降序 |
+| 周榜 | 最近 **7 个完整自然日** 的新增 Star | 本榜涨星降序 |
+| 月榜 | 最近 **30 个完整自然日** 的新增 Star | 本榜涨星降序 |
+| 上升最快 | 最近 **7 个完整自然日** 的新增 Star（卡片另显示 7 天涨速） | 本榜**涨速**降序：涨速 = 近 7 天新增 ÷ max(7 天前总 Star, 100)；入选门槛 7 天前总 Star ≥ 500 且近 7 天新增 ≥ 100 |
+| 新星榜 | 最近 **7 个完整自然日** 的新增 Star（卡片显示 7 天涨速） | 创建于近 **90 天**、总 Star < 5,000、近 7 天新增 ≥ 50，按同一**涨速**公式降序（分母下限 100） |
+| 8 个分类榜 | 最近 **7 个完整自然日** 的新增 Star | 本榜涨星降序（且项目主分类 = 本分类） |
+
+- **候选发现**：GitHub Trending（日 / 周 / 月 × 23 个语言页）关键词预筛 + GitHub Search API 按分类 Topics 检索 + 6 条「近 90 天创建」检索式（给新星榜补充新仓库）；候选池缓存 12 小时。
+- **元数据**：GitHub REST API（Star、语言、Topics、最近推送时间、创建时间、描述）。
+- **涨星**：`GET /repos/{owner}/{repo}/stargazers/history`（按周聚合、含每日新增），统计完整自然日，不含当天未结算数据。
+- **AI 判定 / 分类 / 中文摘要 / 3 个辅助标签**：DeepSeek `deepseek-chat`（OpenAI 兼容接口）。摘要与标签覆盖**全部判定为 AI 的项目**（全库搜索也能看到中文），结果按 `repo_id` 永久缓存；接口异常时自动回退英文原简介与规则分类。
+- **7 天柱状图（`spark`）**：同一份 Star 历史里取最近 7 个完整自然日的每日新增，存到 `projects.spark`；日榜的末柱 = 当日涨星，周榜/分类榜 7 柱之和 = 近 7 天涨星。
+- **可玩性特征（`features`）**：对入榜项目逐个读 README（`GET /repos/{o}/{r}/readme`，raw），由 DeepSeek 判断 6 个布尔特征，按 `repo_id` 永久缓存（当前覆盖入榜 176 个，166 个至少命中 1 项：本地可跑 150 / 免 API Key 120 / 支持中文 69 / 完整应用 63 / 扩展·MCP 54 / 有 Demo 34）；未命中任何特征的卡片不展示徽章，但仍会出现在筛选结果外。
+- **全库搜索**：`/api/ranking` 的 `projects` 包含全部 AI 项目（当前 **1010 个**，gzip 后约 140 KB）；`meta.libraryCount` 给出总数。全库搜索按 `g7`（近 7 天新增）排序，不显示升降；前端最多渲染前 100 条。
+- **独立快照**：`snapshots(board_id, period_key, rank, repo_id, growth, delta)`。
+  - 日榜 / 分类榜 `period_key = YYYY-MM-DD`，周榜 `YYYY-Www`（ISO 周），月榜 `YYYY-MM`；
+  - 同周期内多次刷新只覆盖当期快照，**每榜的升降 `delta` 只对照本榜自己上一期快照**；
+  - 首次运行（无历史快照）按规划文档统一标记为「新」，次日（周/月榜下一个周期）开始出现真实升降。
+
+## 目录结构
+
+```
+index.html            前端单页（13 个一级榜单、全库搜索、可玩性筛选、变化播报、随机逛逛、弹层、收藏夹、深色模式）
+assets/styles.css     样式（浅/深色令牌，红涨绿跌）
+assets/app.js         交互脚本：优先 /api/ranking 实时数据（localStorage 缓存秒开），否则演示数据
+assets/data.js        内置演示数据（file:// 或后端未就绪时的兜底）
+backend/
+  config.py           .env 配置加载
+  catalog.py          13 个榜单定义（「上升最快」「新星榜」带 metric=rate）、语言配色、分类检索式、新库检索式、6 个可玩性特征目录
+  github.py           Trending 解析 + GitHub REST 客户端（重试 / 限速 / README 读取）
+  growth.py           由 Star 历史计算近 1 / 7 / 30 天新增与 7 日柱 spark
+  llm.py              DeepSeek 调用（分类、摘要、可玩性特征，JSON 模式）
+  collector.py        一次完整更新流程 + 快照写入
+  db.py               SQLite（WAL）存储与查询
+  main.py             FastAPI：静态托管（GZip）+ /api/ranking /api/status /api/refresh /api/health + 每日定时任务
+  update.py           CLI：python -m backend.update
+data/aihn.db          SQLite 数据（不入库）
+tools/                自检脚本
+功能规划.md           产品与技术规划（v1.5）
+```
+
+## API
+
+| 接口 | 说明 |
+| :--- | :--- |
+| `GET /api/ranking` | 返回 `window.AIHN_DATA` 同构 JSON：`meta / boards / features / languages / projects / rankings / changes`。`boards` 带 `metric`，`rising`、`newstar` 榜条目带 `rate`；`projects` 含全部 AI 项目（`created`、`spark`、`feat`、`g7`）；`changes[boardId]` 是该榜相对上一期的 `{new, dropped, riser:{id,delta}, topNew, prevCount, total}` |
+| `GET /api/status` | 服务状态：`updating`、`progress`、`lastUpdate`、`lastResult`、`lastError`、`counts`（含 `features` 覆盖数）等 |
+| `POST /api/refresh` | 触发一次后台真实更新（已有任务在跑时返回 `started:false`） |
+| `GET /api/health` | 健康检查 |
+
+前端行为：打开页面先秒开本地缓存 → 拉 `/api/ranking` 覆盖为最新 → 若距上次更新超过冷却阈值（默认 6 小时）自动 `POST /api/refresh`，轮询 `/api/status` 完成后提示并刷新视图；顶部「立即更新」手动触发同一流程。
+
+## 配置（.env）
+
+| 配置项 | 说明 | 默认值 |
+| :--- | :--- | :--- |
+| `GITHUB_TOKEN` | GitHub 个人令牌（公开仓库只读即可），限额 60 → 5000 次/小时 | 空 |
+| `LLM_API_KEY` | DeepSeek API Key；不填则降级英文简介 + 规则分类 | 空 |
+| `LLM_BASE_URL` | OpenAI 兼容端点 | `https://api.deepseek.com` |
+| `LLM_MODEL` | 模型 | `deepseek-chat` |
+| `REFRESH_COOLDOWN_HOURS` | 刷新页面触发后台更新的冷却小时数 | `6` |
+| `AUTO_UPDATE_AT` | 每日定时更新时刻（北京时间 HH:MM） | `04:30` |
+| `TOP_N` | 每榜条数 | `20` |
+| `PORT` | 服务端口 | `8000` |
+
+## 自检
+
+```bash
+.venv/bin/python tools/backend-check.py          # 后端逻辑：周期键、独立快照升降、涨星计算、payload 组装（临时库）
+node tools/live-check.mjs                         # 实时模式：[1-4] 接口 + 浏览器（约 20s）→ [5] 直接调接口真实更新一次（约 2–4 分钟）
+node tools/live-check.mjs --skip-refresh          # 同上，跳过真实更新（约 20 秒）
+node tools/refresh-ui-check.mjs                   # 实时模式：浏览器里点「立即更新」的交互链路（打桩后端响应，约 8 秒）
+node tools/ui-features-check.mjs                  # 实时模式：全库搜索 / 随机逛逛 / 可玩性筛选 / URL 深链（约 10 秒）
+node tools/cdp-check.mjs                          # 演示模式兜底（静态 8899 或 file://，无需后端）
+AIHN_BASE="http://127.0.0.1:8000/" node tools/contrast-check.mjs      # 对比度审计（实时）
+node tools/contrast-check.mjs                     # 对比度审计（演示，8899）
+python3 .../corporate-site-builder/scripts/verify_site.py .   # 站点结构校验
+```
+
+## 已知边界
+
+- **收藏夹 / 备注**仍存浏览器 `localStorage`（键 `aihn-favs-v2`），规划中的「收藏入库 SQLite」尚未接；导出 JSON 备份可用。
+- **演示兜底** `assets/data.js` 仍是旧版 11 榜示例（不含「上升最快」「新星榜」、无 spark / 可玩性 / 变化播报），只在没有后端时出现；连上后端后 13 个榜单与全部新功能生效（全库搜索仅实时模式提供）。
+- **一次更新耗时**：候选池复用时约 2–4 分钟；首次或候选池过期（含 48 条分类检索 + 6 条新库检索）更久；全库摘要首次补齐约多 2–4 分钟。受 GitHub API 5000 次/小时配额约束，更新前会检查剩余配额。
+- **分类与 AI 判定**由大模型完成并缓存，个别边界项目（如带 AI 能力的通用工具）归类可能与直觉不同。
+- **可玩性特征**只为入榜项目（约 190 个）读取 README 并按 `repo_id` 永久缓存；全库搜索里未入榜项目没有徽章，也不参与可玩性筛选。
+- **GitHub 配额保护**：一次更新约 1000–1200 次 API 调用（970+ 仓库 Star 历史 + 元数据 + 检索 + 约 190 次 README），每小时限额 5000；剩余配额不足时更新会直接中止并保留旧数据，页面提示「更新失败：GitHub API 剩余配额不足…」，等整点重置后再试即可。
+- `.env` 含密钥，已被 `.gitignore` 忽略，**不要提交或外传**；如密钥泄露请立即在 GitHub / DeepSeek 后台吊销重发。
