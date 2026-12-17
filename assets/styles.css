@@ -237,6 +237,18 @@ svg.ico { width: 16px; height: 16px; flex: 0 0 auto; display: block; }
 .btn-refresh.is-loading { color: var(--sub); pointer-events: none; }
 .btn-refresh.is-loading .ico-refresh { animation: spin .8s linear infinite; }
 
+.btn-auth {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 36px; padding: 0 11px 0 9px; border-radius: 10px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+  font-family: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  transition: border-color .16s ease, color .16s ease, background-color .16s ease;
+}
+.btn-auth[hidden] { display: none; }
+.btn-auth .ico { width: 15px; height: 15px; }
+.btn-auth:hover { border-color: var(--primary-2); color: var(--primary); background: var(--tint); }
+.btn-auth.is-on { border-color: var(--primary-2); color: var(--primary); background: var(--tint); }
+
 .icon-btn {
   width: 36px; height: 36px; display: grid; place-items: center;
   border: 1px solid transparent; border-radius: 10px;
@@ -743,6 +755,22 @@ svg.ico { width: 16px; height: 16px; flex: 0 0 auto; display: block; }
 .modal-actions .btn-ghost, .modal-actions .btn-primary { height: 38px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; text-decoration: none; }
 .modal-actions .btn-ghost.is-on { border-color: var(--primary-2); background: var(--tint); color: var(--primary); }
 .modal-actions .btn-ghost.is-on .ico { fill: currentColor; }
+.modal-dialog-sm { width: min(440px, 100%); }
+.modal-sub { margin-top: 6px; font-size: 13px; line-height: 1.6; color: var(--sub); }
+.login-form { margin-top: 16px; display: grid; gap: 12px; }
+.login-field { display: grid; gap: 5px; font-size: 12px; font-weight: 600; color: var(--sub); }
+.login-field input {
+  height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); font-family: inherit; font-size: 14px;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.login-field input:focus { outline: none; border-color: var(--primary-2); box-shadow: 0 0 0 3px var(--tint); }
+.login-field input[readonly] { color: var(--sub); background: var(--surface-2); }
+.login-error { margin: 0; font-size: 12.5px; font-weight: 550; color: var(--up); }
+.login-error[hidden] { display: none; }
+.login-form .modal-actions { margin-top: 4px; }
+.login-form .btn-primary[disabled] { opacity: .65; cursor: default; }
+
 @keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 
 /* ---------- 10. 动效 ---------- */
@@ -831,7 +859,10 @@ svg.ico { width: 16px; height: 16px; flex: 0 0 auto; display: block; }
   .topbar-right { display: contents; }
   .update-time { order: 5; flex-direction: row; align-items: center; gap: 0; margin-right: 0; }
   #refreshBtn { order: 2; }
+  #authBtn { order: 2; }
   #themeBtn { order: 3; }
+  .btn-auth { width: 36px; padding: 0; justify-content: center; }
+  .btn-auth .auth-name { display: none; }
   .main-tabs { order: 4; flex: 1 1 auto; min-width: 0; display: flex; }
   .main-tab { flex: 1 1 0; height: 34px; padding: 0 8px; }
   .update-time time { font-size: 12px; }

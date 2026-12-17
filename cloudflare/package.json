@@ -1,0 +1,12 @@
+{
+  "name": "aihn-cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:site": "node prepare.mjs",
+    "deploy": "node prepare.mjs && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.54.0"
+  }
+}

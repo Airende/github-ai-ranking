@@ -22,6 +22,25 @@ cp .env.example .env        # 填入 GITHUB_TOKEN 与 LLM_API_KEY
 
 浏览器打开 <http://127.0.0.1:8000/>。也可以直接双击 `index.html`（没有后端时自动退回内置演示数据，标签显示「演示数据」）。
 
+## 云端部署（Cloudflare Workers + D1）
+
+线上地址：<https://github-ai-ranking.airende.workers.dev>（公开，数据为发布时的实时快照）
+
+- **架构**：Cloudflare Workers 托管静态前端（`index.html` + `assets/`）+ 静态数据快照（`data/ranking.json`、`data/status.json`）+ 边缘 API；收藏与备注存入 Cloudflare D1 表 `favorites`。
+- **登录**：云端模式下，收藏/备注需要管理员账号 `airende` 登录（顶栏「登录」按钮，密码通过 Worker Secret `ADMIN_PASSWORD` 配置，会话是 HMAC 签名 HttpOnly Cookie，30 天有效）。未登录只能浏览，不能收藏；其他任何账号无法登录。
+- **只读快照**：云端隐藏「立即更新」按钮，`/api/refresh` 返回 403；更新数据时在本地跑 `.venv/bin/python -m backend.update`，再执行下面的重新部署。
+- **重新部署**：
+
+```bash
+cd cloudflare
+npm install                      # 首次
+node prepare.mjs                 # 生成 public/（注入 AIHN_CLOUD、导出 ranking.json / status.json）
+npx wrangler deploy              # 需已 wrangler login
+```
+
+- **修改登录密码**：`cd cloudflare && npx wrangler secret put ADMIN_PASSWORD`（输入新密码）；`SESSION_SECRET` 同理，改后所有旧会话失效。
+- **云端口径**：`cloudflare/worker.js`（API + 鉴权 + D1 收藏）、`cloudflare/schema.sql`（D1 建表）、`cloudflare/prepare.mjs`（站点构建）、`backend/export_cloud.py`（快照导出）。
+
 ## 数据口径（全部为真实数据）
 
 | 榜单 | 涨星口径（`growth`） | 排名依据 |
@@ -62,6 +81,12 @@ backend/
   db.py               SQLite（WAL）存储与查询
   main.py             FastAPI：静态托管（GZip）+ /api/ranking /api/status /api/refresh /api/health + 每日定时任务
   update.py           CLI：python -m backend.update
+  export_cloud.py     导出云端静态快照（ranking.json / status.json）
+cloudflare/
+  worker.js           Cloudflare Worker：云端静态资源 + 登录鉴权 + 收藏/备注 API（D1）
+  wrangler.toml       Worker / Assets / D1 绑定配置
+  schema.sql          D1 表结构（favorites）
+  prepare.mjs         构建 cloudflare/public：注入云端标记 + 拷贝前端 + 导出数据快照
 data/aihn.db          SQLite 数据（不入库）
 tools/                自检脚本
 功能规划.md           产品与技术规划（v1.5）
@@ -99,6 +124,7 @@ node tools/live-check.mjs                         # 实时模式：[1-4] 接口 
 node tools/live-check.mjs --skip-refresh          # 同上，跳过真实更新（约 20 秒）
 node tools/refresh-ui-check.mjs                   # 实时模式：浏览器里点「立即更新」的交互链路（打桩后端响应，约 8 秒）
 node tools/ui-features-check.mjs                  # 实时模式：全库搜索 / 随机逛逛 / 可玩性筛选 / URL 深链（约 10 秒）
+CLOUD_PW='管理员密码' node tools/cloud-check.mjs   # 云端站点：登录/错误密码/云端收藏与备注/刷新恢复/退出登录
 node tools/cdp-check.mjs                          # 演示模式兜底（静态 8899 或 file://，无需后端）
 AIHN_BASE="http://127.0.0.1:8000/" node tools/contrast-check.mjs      # 对比度审计（实时）
 node tools/contrast-check.mjs                     # 对比度审计（演示，8899）

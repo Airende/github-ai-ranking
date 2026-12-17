@@ -26,6 +26,7 @@
   /* 打开页面先秒开：有上次后端数据缓存就用缓存，否则退回内置演示数据 */
   var DATA = readCache() || window.AIHN_DATA;
   var LIVE = !!(DATA && DATA.meta && DATA.meta.demo === false);
+  var CLOUD = !!window.AIHN_CLOUD; // Cloudflare 云端部署模式：收藏走服务端，仅 airende 登录后可用
   if (!DATA) {
     document.addEventListener("DOMContentLoaded", function () {
       var el = document.getElementById("emptyState");
@@ -85,7 +86,8 @@
     fullSearch: false,      // 全库搜索：不限当前榜单，搜索全部 AI 项目
     feats: [],              // 可玩性特征筛选（多选 AND）
     randomId: null,
-    favs: loadFavs(),
+    user: null,             // 云端登录用户（仅 CLOUD 模式，固定为 airende）
+    favs: CLOUD ? [] : loadFavs(),
     lastUpdate: loadLastUpdate(),
     editingNoteId: null,
     drafts: {}
@@ -169,7 +171,178 @@
     });
     return out;
   }
-  function persistFavs() { store.set(KEYS.favs, state.favs); }
+  function persistFavs() { if (CLOUD) return; store.set(KEYS.favs, state.favs); }
+
+  /* ---------------- 云端模式：登录与收藏同步 ---------------- */
+  function apiSend(path, opts) {
+    opts = opts || {};
+    var init = {
+      method: opts.method || "GET",
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    };
+    if (opts.body !== undefined) {
+      init.headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(opts.body);
+    }
+    return fetch(path, init).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) {
+          var err = new Error((j && j.error) || ("HTTP " + r.status));
+          err.status = r.status;
+          throw err;
+        }
+        return j;
+      });
+    });
+  }
+
+  function renderAuthUi() {
+    var btn = $("#authBtn");
+    if (!btn) return;
+    btn.hidden = !CLOUD;
+    if (!CLOUD) return;
+    if (state.user) {
+      btn.classList.add("is-on");
+      btn.title = "已登录 " + state.user + "，点击退出登录";
+      btn.setAttribute("aria-label", "已登录 " + state.user + "，点击退出登录");
+      btn.innerHTML = icon("user") + '<span class="auth-name">' + esc(state.user) + "</span>";
+    } else {
+      btn.classList.remove("is-on");
+      btn.title = "登录 Airende 账号，收藏保存在云端";
+      btn.setAttribute("aria-label", "登录 Airende 账号");
+      btn.innerHTML = icon("user") + '<span class="auth-name">登录</span>';
+    }
+  }
+
+  function setAuthUser(user) {
+    state.user = user || null;
+    renderAuthUi();
+  }
+
+  function showLoginError(msg) {
+    var el = $("#loginError");
+    if (!el) return;
+    el.textContent = msg || "";
+    el.hidden = !msg;
+  }
+
+  function openLogin() {
+    if (!CLOUD) return;
+    var modal = $("#loginModal");
+    if (!modal) return;
+    showLoginError("");
+    var pass = $("#loginPass");
+    if (pass) pass.value = "";
+    modal.hidden = false;
+    setTimeout(function () { if (pass) pass.focus(); }, 30);
+  }
+
+  function closeLogin() {
+    var modal = $("#loginModal");
+    if (modal) modal.hidden = true;
+    showLoginError("");
+    var pass = $("#loginPass");
+    if (pass) pass.value = "";
+  }
+
+  function submitLogin(e) {
+    if (e) e.preventDefault();
+    var passEl = $("#loginPass");
+    var btn = $("#loginSubmit");
+    var password = passEl ? passEl.value : "";
+    if (!password) { showLoginError("请输入密码"); if (passEl) passEl.focus(); return; }
+    if (btn) { btn.disabled = true; btn.textContent = "登录中…"; }
+    apiSend("/api/auth/login", { method: "POST", body: { username: "airende", password: password } }).then(function (j) {
+      setAuthUser((j && j.user) || "airende");
+      showToast("已登录 airende，正在加载云端收藏", { icon: "check" });
+      return loadCloudFavs().then(function () { closeLogin(); });
+    }).catch(function (err) {
+      var msg = err && err.status === 401 ? "密码不正确，请重试" : ("登录失败：" + ((err && err.message) || "请稍后重试"));
+      showLoginError(msg);
+      if (passEl) passEl.select();
+    }).then(function () {
+      if (btn) { btn.disabled = false; btn.textContent = "登录"; }
+    });
+  }
+
+  function logoutCloud() {
+    apiSend("/api/auth/logout", { method: "POST" }).catch(function () {}).then(function () {
+      setAuthUser(null);
+      state.favs = [];
+      state.editingNoteId = null;
+      state.drafts = {};
+      renderAll(false);
+      showToast("已退出登录，云端收藏不再显示", { icon: "user" });
+    });
+  }
+
+  function normalizeCloudFav(f) {
+    if (!f || typeof f.id !== "string") return null;
+    var board = (f.board === LIB_BOARD || BOARD_IDS.indexOf(f.board) !== -1) ? f.board : BOARD_IDS[0];
+    return {
+      id: f.id,
+      savedAt: typeof f.savedAt === "string" ? f.savedAt : new Date().toISOString(),
+      note: typeof f.note === "string" ? f.note.slice(0, MAX_NOTE) : "",
+      board: board,
+      growth: typeof f.growth === "number" && isFinite(f.growth) ? f.growth : 0,
+      rate: typeof f.rate === "number" && isFinite(f.rate) ? f.rate : undefined
+    };
+  }
+
+  function loadCloudFavs() {
+    if (!CLOUD || !state.user) { state.favs = []; renderAll(false); return Promise.resolve(); }
+    return apiSend("/api/favs").then(function (j) {
+      var list = (j && j.favs) || [];
+      var seen = {};
+      state.favs = list.map(normalizeCloudFav).filter(function (f) {
+        if (!f || !DATA.projects[f.id] || seen[f.id]) return false;
+        seen[f.id] = true;
+        return true;
+      });
+      renderAll(false);
+    }).catch(function (err) {
+      if (err && err.status === 401) {
+        setAuthUser(null); state.favs = []; renderAll(false);
+        showToast("登录已过期，请重新登录", { icon: "user", duration: 5200 });
+      } else {
+        showToast("读取云端收藏失败：" + ((err && err.message) || "请稍后重试"), { icon: "info", duration: 5200 });
+      }
+    });
+  }
+
+  function handleCloudSyncError(err, what) {
+    if (err && err.status === 401) {
+      setAuthUser(null); state.favs = []; renderAll(false);
+      showToast("登录已过期，请重新登录", { icon: "user", duration: 5200 });
+      return;
+    }
+    showToast(what + "失败：" + ((err && err.message) || "请检查网络后重试"), { icon: "info", duration: 5600 });
+    loadCloudFavs();
+  }
+
+  function cloudPutFav(fav) {
+    if (!CLOUD || !state.user || !fav) return;
+    var body = {
+      id: fav.id,
+      savedAt: fav.savedAt,
+      note: fav.note || "",
+      board: fav.board || BOARD_IDS[0],
+      growth: Number(fav.growth) || 0
+    };
+    if (typeof fav.rate === "number" && isFinite(fav.rate)) body.rate = fav.rate;
+    apiSend("/api/favs", { method: "POST", body: body }).catch(function (err) {
+      handleCloudSyncError(err, "保存收藏");
+    });
+  }
+
+  function cloudDeleteFav(id) {
+    if (!CLOUD || !state.user) return;
+    apiSend("/api/favs?id=" + encodeURIComponent(id), { method: "DELETE" }).catch(function (err) {
+      handleCloudSyncError(err, "取消收藏");
+    });
+  }
 
   function loadLastUpdate() {
     if (DATA && DATA.meta && DATA.meta.demo === false) {
@@ -200,6 +373,7 @@
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
     shuffle: '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
     alert: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="13"/><line x1="12" y1="16.5" x2="12.01" y2="16.5"/>',
+    user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
     dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>'
   };
   function icon(name, cls) {
@@ -632,6 +806,12 @@
 
   function emptyHtml(kind) {
     if (kind === "fav-empty") {
+      if (CLOUD && !state.user) {
+        return '<span class="empty-icon" aria-hidden="true">' + icon("bookmark") + "</span>" +
+          "<h3>登录后查看云端收藏</h3>" +
+          "<p>收藏与备注保存在云端，只有 Airende 账号可以查看和修改。</p>" +
+          '<button type="button" class="btn-primary" data-action="open-login">登录 Airende</button>';
+      }
       return '<span class="empty-icon" aria-hidden="true">' + icon("bookmark") + "</span>" +
         "<h3>收藏夹还是空的</h3>" +
         "<p>逛榜单时点卡片右侧的书签按钮，就能把感兴趣的项目收进来，还能给每个项目写一句自己的备注。</p>" +
@@ -658,7 +838,7 @@
       var favMeta;
       if (favTotal === 0) favMeta = "还没有收藏项目";
       else if (filtersActive()) favMeta = "显示 " + shown + " / " + favTotal + " 个收藏项目";
-      else favMeta = "已收藏 " + favTotal + " 个项目 · 保存在本机浏览器";
+      else favMeta = "已收藏 " + favTotal + " 个项目 · " + (CLOUD ? "已同步到云端" : "保存在本机浏览器");
       if (meta) meta.textContent = favMeta;
       if (exportBtn) exportBtn.hidden = favTotal === 0;
       return;
@@ -748,6 +928,11 @@
   function toggleFav(id) {
     var p = DATA.projects[id];
     if (!p) return;
+    if (CLOUD && !state.user) {
+      showToast("登录 Airende 账号后才能收藏（收藏保存在云端）", { icon: "user", duration: 4200 });
+      openLogin();
+      return;
+    }
     var repo = id.split("/").slice(1).join("/") || id;
     var idx = -1;
     for (var i = 0; i < state.favs.length; i++) if (state.favs[i].id === id) { idx = i; break; }
@@ -756,6 +941,7 @@
       var removed = state.favs.splice(idx, 1)[0];
       if (state.editingNoteId === id) { state.editingNoteId = null; delete state.drafts[id]; }
       persistFavs();
+      if (CLOUD) cloudDeleteFav(id);
       renderAll(false);
       showToast("已取消收藏 " + repo, {
         icon: "bookmark",
@@ -764,8 +950,10 @@
       });
     } else {
       var snap = snapshotFor(id);
-      state.favs.unshift({ id: id, savedAt: new Date().toISOString(), note: "", board: snap.board, growth: snap.growth, rate: snap.rate });
+      var entry = { id: id, savedAt: new Date().toISOString(), note: "", board: snap.board, growth: snap.growth, rate: snap.rate };
+      state.favs.unshift(entry);
       persistFavs();
+      if (CLOUD) cloudPutFav(entry);
       renderAll(false);
       var btn = $$(".fav-btn").filter(function (b) { return b.getAttribute("data-id") === id; })[0];
       if (btn) {
@@ -787,6 +975,7 @@
     if (!entry || isFav(entry.id)) return;
     state.favs.unshift(entry);
     persistFavs();
+    if (CLOUD) cloudPutFav(entry);
     renderAll(false);
     showToast("已恢复收藏 " + (entry.id.split("/").slice(1).join("/") || entry.id), { icon: "bookmark" });
   }
@@ -811,6 +1000,7 @@
     var val = Array.from(String(raw).replace(/\s+$/g, "")).slice(0, MAX_NOTE).join("");
     fav.note = val;
     persistFavs();
+    if (CLOUD) cloudPutFav(fav);
     state.editingNoteId = null;
     delete state.drafts[id];
     renderAll(false);
@@ -942,13 +1132,19 @@
   function updateSourceUi() {
     var chip = $(".demo-chip");
     if (chip) {
-      chip.textContent = LIVE ? "实时数据" : "演示数据";
+      chip.textContent = CLOUD && LIVE ? "云端数据" : (LIVE ? "实时数据" : "演示数据");
       chip.classList.toggle("is-live", LIVE);
-      chip.title = LIVE
-        ? "数据来源：GitHub Trending 与 GitHub API（仓库元数据、按日 Star 历史）、DeepSeek 中文摘要与可玩性特征；" +
-          BOARDS.length + " 个榜单各自独立快照，每日 " + (DATA.meta.autoUpdateAt || "04:30") + " 自动更新。"
-        : "当前展示内置示例数据（旧版示例，不含「上升最快」「新星榜」与全库搜索），尚未连上本地后端；在项目目录启动后端后刷新页面即可看到真实数据。";
+      chip.title = CLOUD && LIVE
+        ? "数据来源：GitHub Trending 与 GitHub API、DeepSeek 中文摘要与可玩性特征；" +
+          BOARDS.length + " 个榜单各自独立快照，当前为云端发布快照（" + fmtDateTime(state.lastUpdate) + "）。"
+        : (LIVE
+          ? "数据来源：GitHub Trending 与 GitHub API（仓库元数据、按日 Star 历史）、DeepSeek 中文摘要与可玩性特征；" +
+            BOARDS.length + " 个榜单各自独立快照，每日 " + (DATA.meta.autoUpdateAt || "04:30") + " 自动更新。"
+          : "当前展示内置示例数据（旧版示例，不含「上升最快」「新星榜」与全库搜索），尚未连上本地后端；在项目目录启动后端后刷新页面即可看到真实数据。");
     }
+    var refreshBtn = $("#refreshBtn");
+    if (refreshBtn && CLOUD) refreshBtn.hidden = true;
+    renderAuthUi();
     var liveNote = $("#sourceLive"), demoNote = $("#sourceDemo");
     if (liveNote) liveNote.hidden = !LIVE;
     if (demoNote) demoNote.hidden = LIVE;
@@ -992,6 +1188,10 @@
 
   /* 「立即更新」：真实模式下调后端刷新接口；没有后端时退回演示行为 */
   function manualRefresh() {
+    if (CLOUD) {
+      showToast("云端站点展示的是发布快照，数据更新后重新部署即可", { icon: "info", duration: 5200 });
+      return;
+    }
     if (refreshing) return;
     setRefreshBusy(true);
     var req;
@@ -1038,7 +1238,7 @@
 
   /* 刷新页面自动检查：距上次更新超过冷却阈值时，后台静默触发一次更新，完成后提示 */
   function checkAutoUpdate() {
-    if (!LIVE) return;
+    if (!LIVE || CLOUD) return;
     var elapsed = Date.now() - state.lastUpdate.getTime();
     var cooldownMs = (Number(DATA.meta.cooldownHours) || 6) * 3600 * 1000;
     if (elapsed <= cooldownMs) return;
@@ -1255,8 +1455,23 @@
         }
       });
     }
+    var authBtn = $("#authBtn");
+    if (authBtn) authBtn.addEventListener("click", function () {
+      if (state.user) logoutCloud(); else openLogin();
+    });
+    var loginModal = $("#loginModal");
+    if (loginModal) {
+      loginModal.addEventListener("click", function (e) {
+        if (e.target.closest("[data-close-modal]") || e.target.closest('[data-modal-act="login-cancel"]')) {
+          closeLogin();
+        }
+      });
+    }
+    var loginForm = $("#loginForm");
+    if (loginForm) loginForm.addEventListener("submit", submitLogin);
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
+      if ($("#loginModal") && !$("#loginModal").hidden) { closeLogin(); return; }
       if (!$("#randomModal").hidden) { closeAllModals(); }
     });
     window.addEventListener("hashchange", function () {
@@ -1322,6 +1537,7 @@
         var action = actionEl.getAttribute("data-action");
         if (action === "clear-filters") clearFilters();
         else if (action === "go-rank") setView("rank");
+        else if (action === "open-login") openLogin();
       });
     }
 
@@ -1352,6 +1568,16 @@
     ensureActiveBoardVisible();
     // 打开页面即向后端拉一次最新缓存数据；拿不到（file:// 或无后端）就继续用演示数据
     pullFromServer(false).then(function () { ensureActiveBoardVisible(); checkAutoUpdate(); });
+    renderAuthUi();
+    if (CLOUD) {
+      apiSend("/api/auth/me").then(function (j) {
+        if (j && j.authenticated && j.user) {
+          setAuthUser(j.user);
+          return loadCloudFavs();
+        }
+        setAuthUser(null);
+      }).catch(function () { setAuthUser(null); });
+    }
   }
 
   if (document.readyState === "loading") {

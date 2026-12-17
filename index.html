@@ -54,6 +54,13 @@
           </svg>
           <span class="btn-refresh-text">立即更新</span>
         </button>
+        <button type="button" class="btn-auth" id="authBtn" hidden>
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          <span class="auth-name">登录</span>
+        </button>
         <button type="button" class="icon-btn" id="themeBtn" aria-label="深色模式" aria-pressed="false" title="切换到深色模式">
           <svg class="ico ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
@@ -229,6 +236,34 @@
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="randomTitle">
       <button type="button" class="modal-close" data-close-modal="random" aria-label="关闭">×</button>
       <div id="randomBody"></div>
+    </div>
+  </div>
+
+  <!-- 云端登录弹层 -->
+  <div class="modal" id="loginModal" hidden>
+    <div class="modal-backdrop" data-close-modal="login"></div>
+    <div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+      <button type="button" class="modal-close" data-close-modal="login" aria-label="关闭">×</button>
+      <div class="modal-head">
+        <p class="eyebrow">云端账号</p>
+        <h3 class="modal-title" id="loginTitle">登录 Airende</h3>
+        <p class="modal-sub">登录后收藏与备注保存在云端，只有 Airende 账号可以查看和修改。</p>
+      </div>
+      <form id="loginForm" class="login-form" autocomplete="off">
+        <label class="login-field" for="loginUser">
+          <span>账号</span>
+          <input id="loginUser" name="username" type="text" value="airende" readonly autocomplete="username">
+        </label>
+        <label class="login-field" for="loginPass">
+          <span>密码</span>
+          <input id="loginPass" name="password" type="password" placeholder="请输入管理员密码" autocomplete="current-password" required>
+        </label>
+        <p class="login-error" id="loginError" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button type="submit" class="btn-primary" id="loginSubmit">登录</button>
+          <button type="button" class="btn-ghost" data-modal-act="login-cancel">取消</button>
+        </div>
+      </form>
     </div>
   </div>
 
