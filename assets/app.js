@@ -79,12 +79,10 @@
   var state = {
     view: "rank",           // rank | fav
     board: "daily",         // 当前一级榜单 id（日榜 / 周榜 / 月榜 / 上升最快 / 新星榜 / 8 个分类榜）
-    lang: "",
     query: "",
     newOnly: false,
     favOnly: false,
     fullSearch: false,      // 全库搜索：不限当前榜单，搜索全部 AI 项目
-    feats: [],              // 可玩性特征筛选（多选 AND）
     randomId: null,
     user: null,             // 云端登录用户（仅 CLOUD 模式，固定为 airende）
     favs: CLOUD ? [] : loadFavs(),
@@ -459,13 +457,7 @@
   }
   function applyFilters(items) {
     var tokens = searchTokens();
-    var feats = state.feats;
     return items.filter(function (it) {
-      if (state.lang && it.p.lang !== state.lang) return false;
-      if (feats.length) {
-        var pf = it.p.feat || [];
-        for (var k = 0; k < feats.length; k++) if (pf.indexOf(feats[k]) === -1) return false;
-      }
       if (state.view === "rank") {
         if (!state.fullSearch && state.newOnly && it.delta !== null) return false;
         if (state.favOnly && !isFav(it.id)) return false;
@@ -474,7 +466,7 @@
     });
   }
   function filtersActive() {
-    if (state.query.trim() || state.lang || state.feats.length) return true;
+    if (state.query.trim()) return true;
     if (state.view === "rank" && state.favOnly) return true;
     if (state.view === "rank" && !state.fullSearch && state.newOnly) return true;
     return false;
@@ -572,45 +564,6 @@
       var favLabel = favOnly.closest(".toggle");
       if (favLabel) favLabel.hidden = favView;
     }
-  }
-
-  function renderLangOptions(items) {
-    var counts = {};
-    items.forEach(function (it) { counts[it.p.lang] = (counts[it.p.lang] || 0) + 1; });
-    var langs = Object.keys(counts).sort(function (a, b) {
-      return counts[b] - counts[a] || a.localeCompare(b);
-    });
-    if (state.lang && !counts[state.lang]) state.lang = "";
-    var sel = $("#langFilter");
-    if (!sel) return;
-    sel.innerHTML = '<option value="">全部语言</option>' + langs.map(function (l) {
-      return '<option value="' + esc(l) + '">' + esc(l) + "（" + counts[l] + "）</option>";
-    }).join("");
-    sel.value = state.lang;
-    sel.disabled = langs.length === 0;
-  }
-
-  /* 可玩性筛选胶囊：只列出当前数据集里有人具备的特征（演示数据没有该字段则整行隐藏） */
-  function renderFeatFilter(dataset) {
-    var wrap = $("#featFilter");
-    if (!wrap) return;
-    var counts = {}, any = false;
-    dataset.forEach(function (it) {
-      var pf = it.p.feat || [];
-      if (pf.length) any = true;
-      pf.forEach(function (k) { counts[k] = (counts[k] || 0) + 1; });
-    });
-    if (!any && !state.feats.length) { wrap.hidden = true; wrap.innerHTML = ""; return; }
-    var html = '<span class="feat-filter-label">可玩性</span>';
-    featureList().forEach(function (f) {
-      var on = state.feats.indexOf(f.key) !== -1;
-      var n = counts[f.key] || 0;
-      html += '<button type="button" class="feat-chip' + (on ? " is-active" : "") + '" data-feat="' + esc(f.key) +
-        '" aria-pressed="' + on + '" title="' + esc(f.desc) + '">' + esc(f.name) +
-        '<span class="feat-count">' + n + "</span></button>";
-    });
-    wrap.innerHTML = html;
-    wrap.hidden = false;
   }
 
   /* 把 repo 名缩成 owner/repo 或 repo（用于播报文案） */
@@ -904,9 +857,6 @@
     renderTabs();
 
     var dataset = buildDataset();
-    renderLangOptions(dataset);
-    renderFeatFilter(dataset);
-
     var items = applyFilters(dataset);
     /* 全库搜索时结果可能有几百条，最多渲染前 100 条避免页面过重 */
     var shownItems = (state.fullSearch && items.length > 100) ? items.slice(0, 100) : items;
@@ -1009,11 +959,9 @@
 
   /* ---------------- 视图与筛选切换 ---------------- */
   function resetFilters() {
-    state.lang = "";
     state.query = "";
     state.newOnly = false;
     state.favOnly = false;
-    state.feats = [];
   }
 
   /* 把当前视图与榜单写进 URL hash，便于刷新保留与分享链接 */
@@ -1064,7 +1012,6 @@
     if (boardId === state.board && !state.fullSearch) return;
     state.board = boardId;
     state.fullSearch = false;
-    state.lang = "";
     state.editingNoteId = null;
     state.drafts = {};
     syncHash();
@@ -1424,19 +1371,6 @@
     var libBtn = $("#libToggle");
     if (libBtn) libBtn.addEventListener("click", function () { setFullSearch(!state.fullSearch); });
 
-    // 可玩性筛选（事件委托）
-    var featWrap = $("#featFilter");
-    if (featWrap) {
-      featWrap.addEventListener("click", function (e) {
-        var chip = e.target.closest(".feat-chip");
-        if (!chip) return;
-        var key = chip.getAttribute("data-feat");
-        var i = state.feats.indexOf(key);
-        if (i === -1) state.feats.push(key); else state.feats.splice(i, 1);
-        renderAll(false);
-      });
-    }
-
     // 随机逛逛
     var randomBtn = $("#randomBtn");
     if (randomBtn) randomBtn.addEventListener("click", openRandom);
@@ -1490,10 +1424,6 @@
     if (newOnly) newOnly.addEventListener("change", function () { state.newOnly = newOnly.checked; renderAll(false); });
     var favOnly = $("#favOnly");
     if (favOnly) favOnly.addEventListener("change", function () { state.favOnly = favOnly.checked; renderAll(false); });
-
-    // 语言筛选
-    var langSel = $("#langFilter");
-    if (langSel) langSel.addEventListener("change", function () { state.lang = langSel.value; renderAll(false); });
 
     // 列表内操作（事件委托）
     var list = $("#rankList");

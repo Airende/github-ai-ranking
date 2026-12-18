@@ -2,7 +2,7 @@
 
 面向 AI 领域的 GitHub 涨星排行榜：**13 个平级的一级榜单**（日榜 / 周榜 / 月榜 / 上升最快 / 新星榜 + 8 个 AI 分类榜），每个榜单独立的 Top 20、独立的周期快照（排名升降 / 新上榜）、DeepSeek 中文摘要、搜索筛选与收藏夹。
 
-除榜单外还有一组「找好玩项目」的能力：**全库搜索**（在全部 AI 项目里搜，不限当前榜）、**可玩性筛选**（有 Demo / 本地可跑 / 免 API Key / 扩展·MCP / 完整应用 / 支持中文，由 DeepSeek 读 README 打标）、**7 天迷你柱状图**（看是今天刚爆还是连续热了一周）、**本榜变化播报**、**随机逛逛**、**URL 记住当前榜单**（`#board=xxx` 可分享）。
+除榜单外还有一组「找好玩项目」的能力：**全库搜索**（在全部 AI 项目里搜，不限当前榜）、**可玩性徽章**（有 Demo / 本地可跑 / 免 API Key / 扩展·MCP / 完整应用 / 支持中文，由 DeepSeek 读 README 打标，直接展示在卡片上）、**7 天迷你柱状图**（看是今天刚爆还是连续热了一周）、**本榜变化播报**、**随机逛逛**、**URL 记住当前榜单**（`#board=xxx` 可分享）。
 
 ## 快速开始
 
@@ -61,7 +61,7 @@ CLOUDFLARE_ACCOUNT_ID=b97da3f096a22feecf03237863600ca4 npx wrangler deploy   # �
 - **跨榜去重**：日榜 / 周榜 / 月榜三榜互不重复（当前各 20 条、合计 60 个不同项目）。周榜剔除当日日榜已上榜项目，月榜再剔除周榜项目，榜内名次仍按各自涨星降序；`boards[]` 的 `weekly` / `monthly` 带 `note` 说明，页面榜单头部会展示。分类榜、上升最快、新星榜不受影响。
 - **AI 判定 / 分类 / 中文简介 / 3 个辅助标签**：DeepSeek `deepseek-chat`（OpenAI 兼容接口）。**简介是 2–3 句、95–140 字左右的通俗中文**（讲清「它是什么、给谁用、能做什么、怎么上手」，术语顺手解释），标签 3 个；覆盖**全部判定为 AI 的项目**（全库搜索也能看到中文），结果按 `repo_id` 永久缓存；接口异常时自动回退英文原简介与规则分类。旧简介可用 `python -m backend.resummarize` 全量重写（自动备份到 `data/backups/`）。
 - **7 天柱状图（`spark`）**：同一份 Star 历史里取最近 7 个完整自然日的每日新增，存到 `projects.spark`；日榜的末柱 = 当日涨星，周榜/分类榜 7 柱之和 = 近 7 天涨星。
-- **可玩性特征（`features`）**：对入榜项目逐个读 README（`GET /repos/{o}/{r}/readme`，raw），由 DeepSeek 判断 6 个布尔特征，按 `repo_id` 永久缓存（当前覆盖入榜 176 个，166 个至少命中 1 项：本地可跑 150 / 免 API Key 120 / 支持中文 69 / 完整应用 63 / 扩展·MCP 54 / 有 Demo 34）；未命中任何特征的卡片不展示徽章，但仍会出现在筛选结果外。
+- **可玩性特征（`features`）**：对入榜项目逐个读 README（`GET /repos/{o}/{r}/readme`，raw），由 DeepSeek 判断 6 个布尔特征，按 `repo_id` 永久缓存（当前覆盖入榜 176 个，166 个至少命中 1 项：本地可跑 150 / 免 API Key 120 / 支持中文 69 / 完整应用 63 / 扩展·MCP 54 / 有 Demo 34）；未命中任何特征的卡片不展示徽章。
 - **全库搜索**：`/api/ranking` 的 `projects` 包含全部 AI 项目（当前 **1010 个**，gzip 后约 140 KB）；`meta.libraryCount` 给出总数。全库搜索按 `g7`（近 7 天新增）排序，不显示升降；前端最多渲染前 100 条。
 - **独立快照**：`snapshots(board_id, period_key, rank, repo_id, growth, delta)`。
   - 日榜 / 分类榜 `period_key = YYYY-MM-DD`，周榜 `YYYY-Www`（ISO 周），月榜 `YYYY-MM`；
@@ -71,7 +71,7 @@ CLOUDFLARE_ACCOUNT_ID=b97da3f096a22feecf03237863600ca4 npx wrangler deploy   # �
 ## 目录结构
 
 ```
-index.html            前端单页（13 个一级榜单、全库搜索、可玩性筛选、变化播报、随机逛逛、弹层、收藏夹、深色模式）
+index.html            前端单页（13 个一级榜单、全库搜索、变化播报、随机逛逛、弹层、收藏夹、深色模式）
 assets/styles.css     样式（浅/深色令牌，红涨绿跌）
 assets/app.js         交互脚本：优先 /api/ranking 实时数据（localStorage 缓存秒开），否则演示数据
 assets/data.js        内置演示数据（file:// 或后端未就绪时的兜底）
@@ -131,7 +131,7 @@ tools/                自检脚本
 node tools/live-check.mjs                         # 实时模式：[1-4] 接口 + 浏览器（约 20s）→ [5] 直接调接口真实更新一次（约 2–4 分钟）
 node tools/live-check.mjs --skip-refresh          # 同上，跳过真实更新（约 20 秒）
 node tools/refresh-ui-check.mjs                   # 实时模式：浏览器里点「立即更新」的交互链路（打桩后端响应，约 8 秒）
-node tools/ui-features-check.mjs                  # 实时模式：全库搜索 / 随机逛逛 / 可玩性筛选 / URL 深链（约 10 秒）
+node tools/ui-features-check.mjs                  # 实时模式：全库搜索 / 随机逛逛 / URL 深链（约 10 秒）
 .venv/bin/python -m backend.rebuild              # 改了榜单排序规则后：用库里缓存离线重算周/月榜快照（不耗 GitHub 配额）
 .venv/bin/python -m backend.resummarize          # 重写全部 AI 项目的中文简介（约 3–5 分钟，自动备份旧文案）
 CLOUD_PW='管理员密码' node tools/cloud-check.mjs   # 云端站点：登录/错误密码/云端收藏与备注/刷新恢复/退出登录
@@ -147,6 +147,6 @@ python3 .../corporate-site-builder/scripts/verify_site.py .   # 站点结构校�
 - **演示兜底** `assets/data.js` 仍是旧版 11 榜示例（不含「上升最快」「新星榜」、无 spark / 可玩性 / 变化播报），只在没有后端时出现；连上后端后 13 个榜单与全部新功能生效（全库搜索仅实时模式提供）。
 - **一次更新耗时**：候选池复用时约 2–4 分钟；首次或候选池过期（含 48 条分类检索 + 6 条新库检索）更久；全库摘要首次补齐约多 2–4 分钟。受 GitHub API 5000 次/小时配额约束，更新前会检查剩余配额。
 - **分类与 AI 判定**由大模型完成并缓存，个别边界项目（如带 AI 能力的通用工具）归类可能与直觉不同。
-- **可玩性特征**只为入榜项目（约 190 个）读取 README 并按 `repo_id` 永久缓存；全库搜索里未入榜项目没有徽章，也不参与可玩性筛选。
+- **可玩性特征**只为入榜项目（约 190 个）读取 README 并按 `repo_id` 永久缓存；全库搜索里未入榜项目没有徽章。
 - **GitHub 配额保护**：一次更新约 1000–1200 次 API 调用（970+ 仓库 Star 历史 + 元数据 + 检索 + 约 190 次 README），每小时限额 5000；剩余配额不足时更新会直接中止并保留旧数据，页面提示「更新失败：GitHub API 剩余配额不足…」，等整点重置后再试即可。
 - `.env` 含密钥，已被 `.gitignore` 忽略，**不要提交或外传**；如密钥泄露请立即在 GitHub / DeepSeek 后台吊销重发。

@@ -365,29 +365,19 @@ m = await evaluate(`(() => {
     sparks: cards.filter(c => c.querySelectorAll('.spark i').length === 7).length,
     briefVisible: !document.querySelector('#briefBar').hidden,
     briefText: document.querySelector('#briefBar').innerText.replace(/\\s+/g, ' '),
-    featChips: [...document.querySelectorAll('#featFilter .feat-chip')].map(e => e.textContent.replace(/\\d+$/, '')),
-    featVisible: !document.querySelector('#featFilter').hidden,
+    featRow: !!document.querySelector('#featFilter'),
+    langSel: !!document.querySelector('#langFilter'),
     badges: cards.filter(c => c.querySelectorAll('.feat-badge').length > 0).length,
     fixBtns: cards.filter(c => c.querySelector('.cat-fix-btn')).length
   };
 })()`);
 ok(m.sparks === 20, "日榜 20 张卡片都有 7 根迷你柱状图", m.sparks);
 ok(m.briefVisible && m.briefText.includes("本榜变化"), "榜单变化播报条可见", m.briefText.slice(0, 80));
-ok(m.featVisible && m.featChips.length === 6, "可玩性筛选行显示 6 个特征胶囊", m.featChips.join(","));
+ok(m.featRow === false && m.langSel === false, "可玩性筛选条与语言筛选下拉框已移除");
 ok(m.badges >= 10, "多数卡片带可玩性徽章", m.badges);
 ok(m.fixBtns === 0, "卡片不再带分类纠错入口", m.fixBtns);
 await shot("live-desktop-features.png");
 
-// 点「本地可跑」特征筛选
-await evaluate(`document.querySelector('#featFilter .feat-chip[data-feat="local"]').click()`);
-await sleep(350);
-m = await evaluate(`(() => {
-  const cards = [...document.querySelectorAll('#rankList .card')];
-  return { n: cards.length, allBadge: cards.every(c => [...c.querySelectorAll('.feat-badge')].some(b => b.textContent === "本地可跑")), meta: document.querySelector('#listMeta').textContent };
-})()`);
-ok(m.n >= 1 && m.allBadge === true && m.meta.includes("显示"), "按「本地可跑」筛选：只剩带该徽章的项目", JSON.stringify({ n: m.n, meta: m.meta }));
-await evaluate(`document.querySelector('#featFilter .feat-chip[data-feat="local"]').click()`);
-await sleep(300);
 
 // 全库搜索
 await evaluate(`document.querySelector('#libToggle').click()`);

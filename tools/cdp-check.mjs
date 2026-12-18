@@ -244,16 +244,8 @@ await evaluate(`document.querySelector('#emptyState [data-action="clear-filters"
 await sleep(250);
 ok(await evaluate(`document.querySelectorAll('#rankList .card').length === 20`), "空状态「清除全部筛选」恢复 20 项");
 
-const pyCount = await evaluate(`window.AIHN_DATA.rankings.daily.filter(r => window.AIHN_DATA.projects[r.id].lang === "Python").length`);
-await evaluate(`(() => { const s = document.querySelector('#langFilter'); s.value = 'Python'; s.dispatchEvent(new Event('change', {bubbles:true})); })()`);
-await sleep(200);
-m = await evaluate(`({cards: document.querySelectorAll('#rankList .card').length, langs: [...new Set([...document.querySelectorAll('#rankList .lang')].map(e=>e.textContent.trim()))]})`);
-ok(m.cards === pyCount && m.langs.length === 1 && m.langs[0] === "Python", `语言筛选 Python = ${pyCount} 项（与数据一致）`, JSON.stringify(m));
-// 切换一级榜单会重置语言筛选
-await clickBoard("agent");
-m = await evaluate(`({cards: document.querySelectorAll('#rankList .card').length, lang: document.querySelector('#langFilter').value, title: document.querySelector('#listTitle').textContent})`);
-ok(m.cards === 20 && m.lang === "" && m.title === "Agent / 智能体 · Top 20", "切换一级榜单后重置语言筛选并完整展示新榜 20 项", JSON.stringify(m));
-await clickBoard("daily");
+const removedControls = await evaluate(`({ lang: !!document.querySelector('#langFilter'), feat: !!document.querySelector('#featFilter') })`);
+ok(removedControls.lang === false && removedControls.feat === false, "语言下拉框与可玩性筛选条已移除", JSON.stringify(removedControls));
 
 /* ============ 3. 收藏夹 + 备注（跨榜单收藏，记录来源榜单快照） ============ */
 console.log("\n[3] 收藏夹、备注、导出（跨一级榜单收藏）");

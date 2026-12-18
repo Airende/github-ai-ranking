@@ -359,22 +359,6 @@ svg.ico.ico-sun { display: none; }
 .toggle:has(input:checked) { border-color: var(--primary-2); background: var(--tint); color: var(--primary); }
 .toggle.is-disabled { opacity: .42; pointer-events: none; }
 
-.select-wrap { position: relative; display: inline-flex; align-items: center; height: 42px; }
-.select-wrap select {
-  appearance: none; -webkit-appearance: none;
-  height: 42px; padding: 0 32px 0 12px;
-  border: 1px solid var(--line); border-radius: var(--radius-ctl);
-  background: var(--surface-2); color: var(--ink);
-  font-family: inherit; font-size: 13px; font-weight: 550; cursor: pointer;
-  transition: border-color .16s ease, background-color .16s ease;
-}
-.select-wrap select:hover { border-color: var(--line-strong); }
-.select-wrap select:focus-visible { border-color: var(--primary-2); box-shadow: var(--focus-ring); }
-.select-wrap .ico-chevron {
-  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
-  width: 14px; height: 14px; color: var(--faint); pointer-events: none;
-}
-
 /* ---------- 5. 列表头部 ---------- */
 .list-head {
   display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap;
@@ -670,23 +654,6 @@ svg.ico.ico-sun { display: none; }
 .lib-toggle:active { transform: scale(.97); }
 .lib-toggle.is-active { border-color: var(--primary-2); background: var(--tint); color: var(--primary); }
 
-.feat-filter {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
-  margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--line);
-}
-.feat-filter-label { font-size: 12px; font-weight: 600; color: var(--faint); margin-right: 2px; white-space: nowrap; }
-.feat-chip {
-  display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto;
-  height: 29px; padding: 0 10px; border-radius: 999px;
-  border: 1px solid var(--line); background: var(--surface); color: var(--sub);
-  font-size: 12px; font-weight: 600; white-space: nowrap; line-height: 1;
-  transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .12s ease;
-}
-.feat-chip:hover { color: var(--ink); border-color: var(--line-strong); background: var(--surface-2); }
-.feat-chip:active { transform: scale(.97); }
-.feat-chip.is-active { background: var(--ink); border-color: var(--ink); color: var(--surface); }
-.feat-count { font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; opacity: .65; font-variant-numeric: tabular-nums; }
-
 .brief {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
   margin: 12px 4px 0; padding: 10px 14px;
@@ -890,17 +857,6 @@ svg.ico.ico-sun { display: none; }
   .search kbd { display: none; }
   .lib-toggle { height: 40px; padding: 0 12px; font-size: 13px; }
   .toggle { height: 40px; padding: 0 11px 0 9px; font-size: 13px; }
-  .select-wrap { flex: 1 1 100%; }
-  .select-wrap select { width: 100%; height: 40px; font-size: 16px; }
-  .feat-filter {
-    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-    overscroll-behavior-x: contain; padding: 2px 2px 4px; margin: 0 -2px;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
-  }
-  .feat-filter::-webkit-scrollbar { display: none; }
-  .feat-chip { flex: 0 0 auto; height: 30px; padding: 0 10px; font-size: 12px; }
-
   .brief { margin: 8px 2px 0; padding: 9px 12px; font-size: 12px; line-height: 1.55; }
 
   .list-head { align-items: flex-start; margin: 14px 2px 8px; gap: 7px 8px; }

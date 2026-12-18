@@ -100,19 +100,26 @@ await ev(`(()=>{const i=document.querySelector('#loginPass'); i.value=${JSON.str
 const logged = await waitFor(`document.querySelector('#loginModal').hidden && document.querySelector('#authBtn').innerText.includes('airende')`, 6000);
 ok(logged, "正确密码登录后弹层关闭，顶栏显示 airende");
 
-console.log("[3] 收藏与备注写入云端");
-let favId = await ev(`document.querySelector('#rankList .card').getAttribute('data-id')`);
+console.log("[3] 收藏与备注写入云端（不影响账号已有收藏）");
+const beforeIds = await ev(`fetch('/api/favs',{cache:'no-store'}).then(r=>r.json()).then(j=>(j.favs||[]).map(f=>f.id))`);
+const baseIds = Array.isArray(beforeIds) ? beforeIds : [];
+const baseCount = baseIds.length;
+ok((await ev(`document.querySelector('#favCount').textContent`)) === String(baseCount), "登录后加载账号已有收藏", baseCount);
+let favId = await ev(`(() => {
+  const existing = new Set(${JSON.stringify(baseIds)});
+  const cards = [...document.querySelectorAll('#rankList .card')];
+  const el = cards.find(c => !existing.has(c.getAttribute('data-id'))) || cards[0];
+  return el.getAttribute('data-id');
+})()`);
+ok(!baseIds.includes(favId), "选定一个未被收藏的项目做测试（保留已有收藏）", favId);
 const favCard = `document.querySelector('#rankList .card[data-id="${favId}"]')`;
 await click(`#rankList .card[data-id="${favId}"] .fav-btn`);
-await sleep(500);
+await waitFor(`document.querySelector('#favCount').textContent === '${baseCount + 1}'`, 4000);
 m = await ev(`({favCount: document.querySelector('#favCount').textContent, isFav: ${favCard}.querySelector('.fav-btn').getAttribute('aria-pressed')})`);
-ok(m.favCount === "1" && m.isFav === "true", "登录后收藏成功", m);
+ok(m.favCount === String(baseCount + 1) && m.isFav === "true", "登录后收藏成功", m);
 
 await ev(`document.querySelector('.main-tab[data-view="fav"]').click()`);
 const noteReady = await waitFor(`!!document.querySelector('#rankList .card[data-id="${favId}"] .note-add')`, 4000);
-if (!noteReady) {
-  console.log("  DEBUG fav view:", JSON.stringify(await ev(`({favTabActive: document.querySelector('.main-tab[data-view="fav"]').classList.contains('is-active'), cards: document.querySelectorAll('#rankList .card').length, ids: [...document.querySelectorAll('#rankList .card')].map(c => c.getAttribute('data-id')), empty: document.querySelector('#emptyState')?.innerText.slice(0, 60), tail: document.querySelector('#rankList .card')?.innerHTML.slice(-260)})`)));
-}
 ok(noteReady, "收藏夹卡片显示「添加个人备注」");
 await click(`#rankList .card[data-id="${favId}"] .note-add`);
 await sleep(200);
@@ -124,13 +131,19 @@ ok(m === "云端备注测试", "卡片内备注已保存", m);
 
 console.log("[4] 刷新后从云端恢复");
 await send("Page.navigate", { url: BASE + "/?cloudcheck=2#favorites" });
-await waitFor(`document.querySelector('#authBtn')?.innerText.includes('airende') && document.querySelectorAll('#rankList .card').length===1`, 10000);
-m = await ev(`({hash: location.hash, favCount: document.querySelector('#favCount').textContent, meta: document.querySelector('#listMeta')?.textContent, note: document.querySelector('#rankList .note-text')?.textContent.trim(), id: document.querySelector('#rankList .card')?.getAttribute('data-id')})`);
-ok(m.favCount === "1" && m.id === favId, "刷新页面后登录态与收藏从云端恢复", m);
+const restored = await waitFor(`document.querySelector('#authBtn')?.innerText.includes('airende') && document.querySelectorAll('#rankList .card').length===${baseCount + 1}`, 10000);
+m = await ev(`({hash: location.hash, favCount: document.querySelector('#favCount').textContent, meta: document.querySelector('#listMeta')?.textContent, note: document.querySelector('#rankList .card[data-id="${favId}"] .note-text')?.textContent.trim(), ids: [...document.querySelectorAll('#rankList .card')].map(c => c.getAttribute('data-id'))})`);
+ok(restored && m.favCount === String(baseCount + 1) && m.ids.includes(favId) && baseIds.every((id) => m.ids.includes(id)), "刷新页面后登录态、已有收藏与新增测试收藏都从云端恢复", { count: m.favCount, base: baseCount });
 ok((m.meta || "").includes("已同步到云端"), "收藏夹说明为已同步到云端", m.meta);
 ok(m.note === "云端备注测试", "刷新后备注仍在", m.note);
 
-console.log("[5] 退出登录与数据清理");
+console.log("[5] 清理测试收藏、退出登录");
+await click(`#rankList .card[data-id="${favId}"] .fav-btn`);
+await waitFor(`document.querySelector('#favCount').textContent === '${baseCount}'`, 5000);
+await waitFor(`fetch('/api/favs',{cache:'no-store'}).then(r=>r.json()).then(j=>(j.favs||[]).length===${baseCount})`, 5000);
+const afterIds = await ev(`fetch('/api/favs',{cache:'no-store'}).then(r=>r.json()).then(j=>(j.favs||[]).map(f=>f.id))`);
+m = await ev(`({favCount: document.querySelector('#favCount').textContent})`);
+ok(Array.isArray(afterIds) && m.favCount === String(baseCount) && afterIds.length === baseCount && baseIds.every((id) => afterIds.includes(id)), "仅移除测试收藏，账号已有收藏完好保留", { before: baseCount, after: afterIds?.length });
 await click("#authBtn");
 await waitFor(`document.querySelector('#authBtn').innerText.trim()==='登录' && document.querySelector('#favCount').textContent==='0'`, 5000);
 m = await ev(`({authText: document.querySelector('#authBtn').innerText.trim(), favCount: document.querySelector('#favCount').textContent})`);
