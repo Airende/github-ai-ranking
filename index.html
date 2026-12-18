@@ -265,6 +265,31 @@
     </div>
   </div>
 
+  <!-- 收藏并写备注弹层 -->
+  <div class="modal" id="favModal" hidden>
+    <div class="modal-backdrop" data-close-modal="fav"></div>
+    <div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="favModalTitle">
+      <button type="button" class="modal-close" data-close-modal="fav" aria-label="关闭">×</button>
+      <div class="modal-head">
+        <p class="eyebrow">收藏项目</p>
+        <h3 class="modal-title" id="favModalTitle">收藏 <span class="fav-repo" id="favModalRepo"></span></h3>
+        <p class="modal-sub">记下打算用它来做什么，以后在收藏夹里一眼就能想起。不写也可以，之后随时能补。</p>
+      </div>
+      <form id="favForm" class="login-form fav-form" autocomplete="off">
+        <label class="login-field" for="favNoteInput">
+          <span>备注（选填）</span>
+          <textarea id="favNoteInput" rows="2" maxlength="120" placeholder="比如：做 PPT 配图、周末本地部署试试、参考它的界面设计…"></textarea>
+          <span class="note-count fav-note-count" id="favNoteCount" aria-hidden="true">0/120</span>
+        </label>
+        <div class="modal-actions">
+          <button type="submit" class="btn-primary" id="favSaveBtn">收藏并保存备注</button>
+          <button type="button" class="btn-ghost" id="favSkipBtn">仅收藏</button>
+          <button type="button" class="btn-ghost" data-close-modal="fav">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 顶部轻提示区（aria-live） -->
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="false"></div>
   <!-- 供读屏软件播报筛选结果 -->

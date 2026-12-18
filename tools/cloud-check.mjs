@@ -114,20 +114,28 @@ let favId = await ev(`(() => {
 ok(!baseIds.includes(favId), "选定一个未被收藏的项目做测试（保留已有收藏）", favId);
 const favCard = `document.querySelector('#rankList .card[data-id="${favId}"]')`;
 await click(`#rankList .card[data-id="${favId}"] .fav-btn`);
-await waitFor(`document.querySelector('#favCount').textContent === '${baseCount + 1}'`, 4000);
-m = await ev(`({favCount: document.querySelector('#favCount').textContent, isFav: ${favCard}.querySelector('.fav-btn').getAttribute('aria-pressed')})`);
-ok(m.favCount === String(baseCount + 1) && m.isFav === "true", "登录后收藏成功", m);
+const favModalOpen = await waitFor(`!document.querySelector('#favModal').hidden && document.querySelector('#favModalRepo').textContent === ${JSON.stringify(favId)}`, 3000);
+ok(favModalOpen, "登录后点击收藏弹出写备注弹层", favId);
+await ev(`(()=>{const ta=document.querySelector('#favNoteInput'); ta.value='云端备注测试：打算周末部署试试'; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+await sleep(150);
+m = await ev(`({count: document.querySelector('#favNoteCount').textContent, val: Array.from(document.querySelector('#favNoteInput').value).length})`);
+ok(m.count === m.val + "/120", "收藏备注弹层计数正确", m.count);
+await click("#favSaveBtn");
+await waitFor(`document.querySelector('#favCount').textContent === '${baseCount + 1}' && document.querySelector('#favModal').hidden`, 5000);
+m = await ev(`({favCount: document.querySelector('#favCount').textContent, isFav: ${favCard}.querySelector('.fav-btn').getAttribute('aria-pressed'), toast: document.querySelector('.toast')?.innerText.replace(/\\s+/g,' ') || ''})`);
+ok(m.favCount === String(baseCount + 1) && m.isFav === "true" && m.toast.includes("已收藏并记下备注"), "收藏并保存备注成功", m);
 
 await ev(`document.querySelector('.main-tab[data-view="fav"]').click()`);
-const noteReady = await waitFor(`!!document.querySelector('#rankList .card[data-id="${favId}"] .note-add')`, 4000);
-ok(noteReady, "收藏夹卡片显示「添加个人备注」");
-await click(`#rankList .card[data-id="${favId}"] .note-add`);
+const noteText = `'云端备注测试：打算周末部署试试'`;
+const noteSaved = await waitFor(`document.querySelector('#rankList .card[data-id="${favId}"] .note-text')?.textContent.trim() === ${noteText}`, 5000);
+ok(noteSaved, "收藏时填写的备注显示在收藏夹卡片中");
+await click(`#rankList .card[data-id="${favId}"] .note-edit-btn`);
 await sleep(200);
-await ev(`(()=>{const ta=document.querySelector('#rankList .card[data-id="${favId}"] textarea'); ta.value='云端备注测试'; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+await ev(`(()=>{const ta=document.querySelector('#rankList .card[data-id="${favId}"] textarea'); ta.value='云端备注测试（改）'; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`);
 await click(`#rankList .card[data-id="${favId}"] [data-action="save-note"]`);
-await sleep(700);
+await waitFor(`document.querySelector('#rankList .card[data-id="${favId}"] .note-text')?.textContent.trim() === '云端备注测试（改）'`, 5000);
 m = await ev(`${favCard}.querySelector('.note-text')?.textContent.trim()`);
-ok(m === "云端备注测试", "卡片内备注已保存", m);
+ok(m === "云端备注测试（改）", "收藏夹内仍可编辑备注", m);
 
 console.log("[4] 刷新后从云端恢复");
 await send("Page.navigate", { url: BASE + "/?cloudcheck=2#favorites" });
@@ -135,7 +143,7 @@ const restored = await waitFor(`document.querySelector('#authBtn')?.innerText.in
 m = await ev(`({hash: location.hash, favCount: document.querySelector('#favCount').textContent, meta: document.querySelector('#listMeta')?.textContent, note: document.querySelector('#rankList .card[data-id="${favId}"] .note-text')?.textContent.trim(), ids: [...document.querySelectorAll('#rankList .card')].map(c => c.getAttribute('data-id'))})`);
 ok(restored && m.favCount === String(baseCount + 1) && m.ids.includes(favId) && baseIds.every((id) => m.ids.includes(id)), "刷新页面后登录态、已有收藏与新增测试收藏都从云端恢复", { count: m.favCount, base: baseCount });
 ok((m.meta || "").includes("已同步到云端"), "收藏夹说明为已同步到云端", m.meta);
-ok(m.note === "云端备注测试", "刷新后备注仍在", m.note);
+ok(m.note === "云端备注测试（改）", "刷新后备注仍在", m.note);
 
 console.log("[5] 清理测试收藏、退出登录");
 await click(`#rankList .card[data-id="${favId}"] .fav-btn`);

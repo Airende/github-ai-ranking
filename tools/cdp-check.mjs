@@ -251,8 +251,26 @@ ok(removedControls.lang === false && removedControls.feat === false, "语言下�
 console.log("\n[3] 收藏夹、备注、导出（跨一级榜单收藏）");
 await evaluate(`localStorage.removeItem('aihn-favs-v2')`);
 await goto(BASE);
+// 收藏备注弹层：点击收藏先弹层，可写备注、仅收藏或取消
+const firstRepo = await evaluate(`document.querySelector('#rankList .card').getAttribute('data-id')`);
+await evaluate(`document.querySelector('#rankList .fav-btn').click()`);
+await sleep(220);
+m = await evaluate(`({open: !document.querySelector('#favModal').hidden, repo: document.querySelector('#favModalRepo').textContent, count: document.querySelector('#favNoteCount').textContent, focused: document.activeElement && document.activeElement.id, badge: document.querySelector('#favCount').textContent})`);
+ok(m.open && m.repo === firstRepo && m.count === "0/120" && m.focused === "favNoteInput" && m.badge === "0", "点击收藏弹出写备注弹层：显示项目名、计数 0/120、自动聚焦输入框且尚未收藏", JSON.stringify({ repo: m.repo, focused: m.focused }));
+await evaluate(`(() => { const ta = document.querySelector('#favNoteInput'); ta.value = '周末部署试试'; ta.dispatchEvent(new Event('input', {bubbles:true})); })()`);
+await sleep(120);
+m = await evaluate(`({count: document.querySelector('#favNoteCount').textContent})`);
+ok(m.count === "6/120", "备注输入实时计数（6/120）", m.count);
+await shot("desktop-fav-modal.png");
+await evaluate(`document.querySelector('#favModal [data-close-modal]').click()`);
+await sleep(180);
+m = await evaluate(`({open: !document.querySelector('#favModal').hidden, badge: document.querySelector('#favCount').textContent})`);
+ok(!m.open && m.badge === "0", "取消关闭弹层且不产生收藏", JSON.stringify(m));
+
 for (const idx of [0, 4, 8]) {
   await evaluate(`document.querySelectorAll('#rankList .fav-btn')[${idx}].click()`);
+  await sleep(160);
+  await evaluate(`document.querySelector('#favSkipBtn').click()`);
   await sleep(180);
 }
 await sleep(300);
@@ -266,6 +284,8 @@ await clickBoard("multimodal");
 m = await evaluate(`({active: document.querySelector('#boardRail .board-tab.is-active').dataset.board, cards: document.querySelectorAll('#rankList .card').length, pressed: document.querySelectorAll('#rankList .fav-btn[aria-pressed="true"]').length, firstFav: document.querySelector('#rankList .fav-btn').getAttribute('aria-pressed')})`);
 ok(m.active === "multimodal" && m.cards === 20, "切到「视频/图像/音频」分类榜", JSON.stringify(m));
 await evaluate(`document.querySelector('#rankList .fav-btn').click()`);
+await sleep(180);
+await evaluate(`document.querySelector('#favSkipBtn').click()`);
 await sleep(300);
 m = await evaluate(`({badge: document.querySelector('#favCount').textContent, first: JSON.parse(localStorage.getItem('aihn-favs-v2'))[0]})`);
 ok(m.badge === "4" && m.first.id === "comfyanonymous/ComfyUI" && m.first.board === "multimodal" && m.first.growth === 1520, "在分类榜收藏 ComfyUI：记录来源榜单 multimodal 与快照新增 1520", JSON.stringify(m.first));

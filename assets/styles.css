@@ -737,6 +737,15 @@ svg.ico.ico-sun { display: none; }
 .login-error[hidden] { display: none; }
 .login-form .modal-actions { margin-top: 4px; }
 .login-form .btn-primary[disabled] { opacity: .65; cursor: default; }
+.fav-repo { overflow-wrap: anywhere; }
+.fav-form textarea {
+  width: 100%; min-height: 76px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); font-family: inherit; font-size: 14px; line-height: 1.55;
+  resize: vertical; transition: border-color .16s ease, box-shadow .16s ease;
+}
+.fav-form textarea::placeholder { color: var(--faint); }
+.fav-form textarea:focus { outline: none; border-color: var(--primary-2); box-shadow: 0 0 0 3px var(--tint); }
+.fav-note-count { justify-self: end; margin-top: -1px; font-weight: 500; }
 
 @keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes sheet-in { from { opacity: .6; transform: translateY(36px); } to { opacity: 1; transform: none; } }
@@ -904,6 +913,7 @@ svg.ico.ico-sun { display: none; }
   .modal-stats { gap: 10px 16px; padding: 10px 12px; }
   .modal-spark { margin-left: 0; }
   .login-field input { height: 44px; font-size: 16px; }
+  .fav-form textarea { font-size: 16px; }
   .modal-actions .btn-ghost, .modal-actions .btn-primary { height: 42px; }
 
   .toast-region { top: calc(10px + env(safe-area-inset-top)); width: calc(100vw - 20px); }

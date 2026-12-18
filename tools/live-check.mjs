@@ -325,8 +325,12 @@ ok(m.growthTitle.includes("7 天涨速") && m.growthTitle.includes("÷"), "涨�
 ok(m.total.replace(/,/g, "").includes(String(Math.round(rTop.stars / 1000)) ) || m.total.length > 0, "总 Star 照常显示", m.total);
 await shot("live-desktop-rising.png");
 
-// 在上升最快榜收藏 → 收藏夹里仍按 7 天涨速展示
+// 在上升最快榜收藏（先弹出写备注弹层，这里走「仅收藏」）→ 收藏夹里仍按 7 天涨速展示
 await evaluate(`document.querySelector('#rankList .fav-btn').click()`);
+await sleep(220);
+m = await evaluate(`({open: !document.querySelector('#favModal').hidden, repo: document.querySelector('#favModalRepo').textContent, first: document.querySelector('#rankList .card').getAttribute('data-id')})`);
+ok(m.open && m.repo === m.first, "点击收藏弹出写备注弹层并显示项目名", m.repo);
+await evaluate(`document.querySelector('#favSkipBtn').click()`);
 await sleep(350);
 await evaluate(`document.querySelector('.main-tab[data-view="fav"]').click()`);
 await sleep(500);

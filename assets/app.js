@@ -84,6 +84,7 @@
     favOnly: false,
     fullSearch: false,      // 全库搜索：不限当前榜单，搜索全部 AI 项目
     randomId: null,
+    favModalId: null,       // 「收藏并写备注」弹层中的项目 id
     user: null,             // 云端登录用户（仅 CLOUD 模式，固定为 airende）
     favs: CLOUD ? [] : loadFavs(),
     lastUpdate: loadLastUpdate(),
@@ -629,7 +630,7 @@
     if (editing) {
       var len = Array.from(draft).length;
       return '<div class="note-block note-editor" data-note-for="' + esc(entry.id) + '">' +
-        '<textarea maxlength="' + MAX_NOTE + '" placeholder="写一句备注，方便以后回看…" ' +
+        '<textarea maxlength="' + MAX_NOTE + '" placeholder="写一句备注：打算用它来干嘛…" ' +
         'aria-label="给 ' + esc(entry.id) + ' 的个人备注">' + esc(draft) + "</textarea>" +
         '<div class="note-editor-foot"><span class="note-count" aria-hidden="true">' + len + "/" + MAX_NOTE + "</span>" +
         '<div class="note-editor-actions">' +
@@ -767,7 +768,7 @@
       }
       return '<span class="empty-icon" aria-hidden="true">' + icon("bookmark") + "</span>" +
         "<h3>收藏夹还是空的</h3>" +
-        "<p>逛榜单时点卡片右侧的书签按钮，就能把感兴趣的项目收进来，还能给每个项目写一句自己的备注。</p>" +
+        "<p>逛榜单时点卡片右侧的书签按钮，收藏时可以顺手记下打算用它来干嘛，之后在收藏夹里一眼就能想起。</p>" +
         '<button type="button" class="btn-primary" data-action="go-rank">去逛排行榜</button>';
     }
     return '<span class="empty-icon" aria-hidden="true">' + icon("search") + "</span>" +
@@ -899,26 +900,71 @@
         onAction: function () { restoreFav(removed); }
       });
     } else {
-      var snap = snapshotFor(id);
-      var entry = { id: id, savedAt: new Date().toISOString(), note: "", board: snap.board, growth: snap.growth, rate: snap.rate };
-      state.favs.unshift(entry);
-      persistFavs();
-      if (CLOUD) cloudPutFav(entry);
-      renderAll(false);
-      var btn = $$(".fav-btn").filter(function (b) { return b.getAttribute("data-id") === id; })[0];
-      if (btn) {
-        var card = btn.closest(".card");
-        if (card) {
-          card.classList.add("just-faved");
-          setTimeout(function () { card.classList.remove("just-faved"); }, 420);
-        }
-      }
-      showToast("已收藏 " + repo, {
-        icon: "bookmark",
-        action: state.view === "rank" ? "查看收藏夹" : "",
-        onAction: function () { setView("fav"); }
-      });
+      /* 收藏前先弹出「写备注」弹层：可填写打算用来做什么，也可点「仅收藏」跳过 */
+      openFavModal(id);
     }
+  }
+
+  function normalizeNote(raw) {
+    return Array.from(String(raw == null ? "" : raw).replace(/\s+$/g, "")).slice(0, MAX_NOTE).join("");
+  }
+
+  /* 真正写入收藏（备注可空），供收藏备注弹层调用 */
+  function addFav(id, note) {
+    if (isFav(id)) return;
+    var p = DATA.projects[id];
+    if (!p) return;
+    var repo = id.split("/").slice(1).join("/") || id;
+    var val = normalizeNote(note);
+    var snap = snapshotFor(id);
+    var entry = { id: id, savedAt: new Date().toISOString(), note: val, board: snap.board, growth: snap.growth, rate: snap.rate };
+    state.favs.unshift(entry);
+    persistFavs();
+    if (CLOUD) cloudPutFav(entry);
+    renderAll(false);
+    if ($("#randomModal") && !$("#randomModal").hidden && state.randomId) renderRandomCard(state.randomId);
+    var btn = $$(".fav-btn").filter(function (b) { return b.getAttribute("data-id") === id; })[0];
+    if (btn) {
+      var card = btn.closest(".card");
+      if (card) {
+        card.classList.add("just-faved");
+        setTimeout(function () { card.classList.remove("just-faved"); }, 420);
+      }
+    }
+    showToast((val ? "已收藏并记下备注 " : "已收藏 ") + repo, {
+      icon: "bookmark",
+      action: state.view === "rank" ? "查看收藏夹" : "",
+      onAction: function () { setView("fav"); }
+    });
+  }
+
+  /* ---------------- 收藏备注弹层 ---------------- */
+  function openFavModal(id) {
+    var p = DATA.projects[id];
+    var modal = $("#favModal");
+    if (!p || !modal) return;
+    state.favModalId = id;
+    var title = $("#favModalRepo");
+    if (title) title.textContent = id;
+    var ta = $("#favNoteInput");
+    if (ta) ta.value = "";
+    var cnt = $("#favNoteCount");
+    if (cnt) cnt.textContent = "0/" + MAX_NOTE;
+    modal.hidden = false;
+    if (ta) setTimeout(function () { ta.focus(); }, 30);
+  }
+  function closeFavModal() {
+    var modal = $("#favModal");
+    if (modal) modal.hidden = true;
+    state.favModalId = null;
+  }
+  function submitFavModal(withNote) {
+    var id = state.favModalId;
+    if (!id) return;
+    var ta = $("#favNoteInput");
+    var val = withNote && ta ? normalizeNote(ta.value) : "";
+    closeFavModal();
+    addFav(id, val);
   }
 
   function restoreFav(entry) {
@@ -947,7 +993,7 @@
     if (!fav) return;
     var ta = $("#rankList textarea");
     var raw = ta ? ta.value : (state.drafts[id] || "");
-    var val = Array.from(String(raw).replace(/\s+$/g, "")).slice(0, MAX_NOTE).join("");
+    var val = normalizeNote(raw);
     fav.note = val;
     persistFavs();
     if (CLOUD) cloudPutFav(fav);
@@ -1393,6 +1439,21 @@
     if (authBtn) authBtn.addEventListener("click", function () {
       if (state.user) logoutCloud(); else openLogin();
     });
+    var favModal = $("#favModal");
+    if (favModal) {
+      favModal.addEventListener("click", function (e) {
+        if (e.target.closest("[data-close-modal]")) closeFavModal();
+      });
+    }
+    var favForm = $("#favForm");
+    if (favForm) favForm.addEventListener("submit", function (e) { e.preventDefault(); submitFavModal(true); });
+    var favSkip = $("#favSkipBtn");
+    if (favSkip) favSkip.addEventListener("click", function () { submitFavModal(false); });
+    var favInput = $("#favNoteInput");
+    if (favInput) favInput.addEventListener("input", function () {
+      var cnt = $("#favNoteCount");
+      if (cnt) cnt.textContent = Array.from(favInput.value).length + "/" + MAX_NOTE;
+    });
     var loginModal = $("#loginModal");
     if (loginModal) {
       loginModal.addEventListener("click", function (e) {
@@ -1405,6 +1466,7 @@
     if (loginForm) loginForm.addEventListener("submit", submitLogin);
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
+      if ($("#favModal") && !$("#favModal").hidden) { closeFavModal(); return; }
       if ($("#loginModal") && !$("#loginModal").hidden) { closeLogin(); return; }
       if (!$("#randomModal").hidden) { closeAllModals(); }
     });
