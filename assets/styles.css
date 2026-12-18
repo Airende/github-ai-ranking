@@ -257,9 +257,9 @@ svg.ico { width: 16px; height: 16px; flex: 0 0 auto; display: block; }
 }
 .icon-btn:hover { background: var(--surface-2); border-color: var(--line); color: var(--ink); }
 .icon-btn .ico { width: 17px; height: 17px; }
-.ico-sun { display: none; }
-[data-theme="dark"] .ico-moon { display: none; }
-[data-theme="dark"] .ico-sun { display: block; }
+svg.ico.ico-sun { display: none; }
+[data-theme="dark"] svg.ico.ico-moon { display: none; }
+[data-theme="dark"] svg.ico.ico-sun { display: block; }
 
 /* ---------- 4. 页面容器与工具栏 ---------- */
 .page {
