@@ -149,12 +149,17 @@ def build_summary_messages(repos: list[dict]) -> list[dict]:
             "topics": ",".join(r.get("topics") or [])[:160],
         }, ensure_ascii=False))
     system = (
-        "你是 AI 开源项目编辑。为给定的每个 GitHub 仓库写一条面向中文读者的卡片摘要和 3 个辅助标签。\n"
+        "你是 AI 开源项目编辑。为给定的每个 GitHub 仓库写一段面向普通中文读者的项目简介和 3 个辅助标签。\n"
         "要求：\n"
-        "1. 摘要用简体中文，60–90 个汉字（含标点），一句话到两句话，讲清「它是什么 + 核心亮点/适用场景」，"
-        "不要以「这是一个」「该项目」开头，不要复述仓库名，不要用『最强』『革命性』这类空泛吹捧词，不要编造未提供的数据。\n"
-        "2. tags 是恰好 3 个简短中文标签（每个 2–8 个字），用于搜索与关联识别，覆盖用途、形态或技术特点。\n"
-        "3. 只输出 JSON：{\"items\": [{\"full_name\": \"owner/repo\", \"desc\": \"中文摘要\", \"tags\": [\"标签1\",\"标签2\",\"标签3\"]}]}，"
+        "1. 简介用简体中文，95–140 个汉字（含标点），2 到 3 句话，像给不太懂技术的朋友讲明白：\n"
+        "   - 第一句：它是做什么的、给谁用（用大白话讲，不要堆术语）；\n"
+        "   - 第二句：核心能力或亮点，尽量带一个具体使用场景或怎么用；\n"
+        "   - 第三句（可选）：项目形态或上手门槛（命令行工具、网页应用、浏览器插件、要不要自己配模型或 API 等）。\n"
+        "2. 必须保留的专有名词（如 MCP、RAG、LoRA、Agent）要顺手用半句话解释它是干什么的。\n"
+        "3. 不要以「这是一个」「该项目」「本仓库」「它」开头，不要复述仓库名；不要编造 Star 数、排名、基准成绩等未提供的数据；"
+        "不要用『最强』『革命性』『颠覆』这类空泛吹捧词。\n"
+        "4. tags 是恰好 3 个简短中文标签（每个 2–8 个字），覆盖用途、形态或技术特点。\n"
+        "5. 只输出 JSON：{\"items\": [{\"full_name\": \"owner/repo\", \"desc\": \"中文简介\", \"tags\": [\"标签1\",\"标签2\",\"标签3\"]}]}，"
         "输入多少个仓库就输出多少项，full_name 必须原样返回。"
     )
     user = "待撰写仓库：\n" + "\n".join(lines)
@@ -164,16 +169,15 @@ def build_summary_messages(repos: list[dict]) -> list[dict]:
 def _clean_summary(text: str) -> str:
     text = re.sub(r"\s+", " ", str(text or "")).strip()
     text = text.strip("「」\"' ")
-    # 控制长度：保留 90 字以内；过短或为空视为失败
+    # 控制长度：保留 156 字以内（优先在句号/分号处截断）；过短或为空视为失败
     chars = list(text)
-    if len(chars) > 96:
-        # 优先在句号/分号处截断
-        cut = "".join(chars[:96])
-        for sep in ("。", "；", "！"):
+    if len(chars) > 156:
+        cut = "".join(chars[:156])
+        for sep in ("。", "；", "！", "？"):
             idx = cut.rfind(sep)
-            if idx >= 55:
+            if idx >= 85:
                 return cut[:idx + 1]
-        return "".join(chars[:90])
+        return "".join(chars[:150])
     return text
 
 
@@ -183,7 +187,7 @@ def summarize_repos(client: LLMClient, repos: list[dict], batch_size: int = 6) -
     for start in range(0, len(repos), batch_size):
         batch = repos[start:start + batch_size]
         try:
-            content = client.chat(build_summary_messages(batch), max_tokens=1400, temperature=0.5)
+            content = client.chat(build_summary_messages(batch), max_tokens=3000, temperature=0.5)
             data = _extract_json(content)
             for it in data.get("items") or data.get("results") or []:
                 name = str(it.get("full_name", "")).strip()
@@ -193,7 +197,7 @@ def summarize_repos(client: LLMClient, repos: list[dict], batch_size: int = 6) -
                 has_zh = bool(re.search(r"[\u4e00-\u9fff]", desc))
                 tags_ok = len(tags) == 3 and all(1 <= len(t) <= 16 for t in tags) and any(
                     re.search(r"[\u4e00-\u9fff]", t) for t in tags)
-                if name and len(desc) >= 45 and has_zh and tags_ok:
+                if name and 80 <= len(desc) <= 160 and has_zh and tags_ok:
                     out[name] = {"desc": desc, "tags": tags}
                 elif name:
                     log.warning("summary rejected for %s: len=%d zh=%s tags=%s", name, len(desc), has_zh, tags)

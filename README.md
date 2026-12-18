@@ -49,8 +49,8 @@ CLOUDFLARE_ACCOUNT_ID=b97da3f096a22feecf03237863600ca4 npx wrangler deploy   # �
 | 榜单 | 涨星口径（`growth`） | 排名依据 |
 | :--- | :--- | :--- |
 | 日榜 | 截至昨日（UTC）最近 **1 个完整自然日** 的新增 Star | 本榜涨星降序 |
-| 周榜 | 最近 **7 个完整自然日** 的新增 Star | 本榜涨星降序 |
-| 月榜 | 最近 **30 个完整自然日** 的新增 Star | 本榜涨星降序 |
+| 周榜 | 最近 **7 个完整自然日** 的新增 Star | 先剔除**当日日榜 Top 20**，再按涨星降序；不足 20 条时由被剔除的日榜项目按 7 天涨星顺延补位 |
+| 月榜 | 最近 **30 个完整自然日** 的新增 Star | 先剔除**当日日榜 + 本周周榜**已上榜项目，再按涨星降序；不足 20 条时按 30 天涨星顺延补位 |
 | 上升最快 | 最近 **7 个完整自然日** 的新增 Star（卡片另显示 7 天涨速） | 本榜**涨速**降序：涨速 = 近 7 天新增 ÷ max(7 天前总 Star, 100)；入选门槛 7 天前总 Star ≥ 500 且近 7 天新增 ≥ 100 |
 | 新星榜 | 最近 **7 个完整自然日** 的新增 Star（卡片显示 7 天涨速） | 创建于近 **90 天**、总 Star < 5,000、近 7 天新增 ≥ 50，按同一**涨速**公式降序（分母下限 100） |
 | 8 个分类榜 | 最近 **7 个完整自然日** 的新增 Star | 本榜涨星降序（且项目主分类 = 本分类） |
@@ -58,7 +58,8 @@ CLOUDFLARE_ACCOUNT_ID=b97da3f096a22feecf03237863600ca4 npx wrangler deploy   # �
 - **候选发现**：GitHub Trending（日 / 周 / 月 × 23 个语言页）关键词预筛 + GitHub Search API 按分类 Topics 检索 + 6 条「近 90 天创建」检索式（给新星榜补充新仓库）；候选池缓存 12 小时。
 - **元数据**：GitHub REST API（Star、语言、Topics、最近推送时间、创建时间、描述）。
 - **涨星**：`GET /repos/{owner}/{repo}/stargazers/history`（按周聚合、含每日新增），统计完整自然日，不含当天未结算数据。
-- **AI 判定 / 分类 / 中文摘要 / 3 个辅助标签**：DeepSeek `deepseek-chat`（OpenAI 兼容接口）。摘要与标签覆盖**全部判定为 AI 的项目**（全库搜索也能看到中文），结果按 `repo_id` 永久缓存；接口异常时自动回退英文原简介与规则分类。
+- **跨榜去重**：日榜 / 周榜 / 月榜三榜互不重复（当前各 20 条、合计 60 个不同项目）。周榜剔除当日日榜已上榜项目，月榜再剔除周榜项目，榜内名次仍按各自涨星降序；`boards[]` 的 `weekly` / `monthly` 带 `note` 说明，页面榜单头部会展示。分类榜、上升最快、新星榜不受影响。
+- **AI 判定 / 分类 / 中文简介 / 3 个辅助标签**：DeepSeek `deepseek-chat`（OpenAI 兼容接口）。**简介是 2–3 句、95–140 字左右的通俗中文**（讲清「它是什么、给谁用、能做什么、怎么上手」，术语顺手解释），标签 3 个；覆盖**全部判定为 AI 的项目**（全库搜索也能看到中文），结果按 `repo_id` 永久缓存；接口异常时自动回退英文原简介与规则分类。旧简介可用 `python -m backend.resummarize` 全量重写（自动备份到 `data/backups/`）。
 - **7 天柱状图（`spark`）**：同一份 Star 历史里取最近 7 个完整自然日的每日新增，存到 `projects.spark`；日榜的末柱 = 当日涨星，周榜/分类榜 7 柱之和 = 近 7 天涨星。
 - **可玩性特征（`features`）**：对入榜项目逐个读 README（`GET /repos/{o}/{r}/readme`，raw），由 DeepSeek 判断 6 个布尔特征，按 `repo_id` 永久缓存（当前覆盖入榜 176 个，166 个至少命中 1 项：本地可跑 150 / 免 API Key 120 / 支持中文 69 / 完整应用 63 / 扩展·MCP 54 / 有 Demo 34）；未命中任何特征的卡片不展示徽章，但仍会出现在筛选结果外。
 - **全库搜索**：`/api/ranking` 的 `projects` 包含全部 AI 项目（当前 **1010 个**，gzip 后约 140 KB）；`meta.libraryCount` 给出总数。全库搜索按 `g7`（近 7 天新增）排序，不显示升降；前端最多渲染前 100 条。
@@ -86,6 +87,8 @@ backend/
   db.py               SQLite（WAL）存储与查询
   main.py             FastAPI：静态托管（GZip）+ /api/ranking /api/status /api/refresh /api/health + 每日定时任务
   update.py           CLI：python -m backend.update
+  rebuild.py          CLI：python -m backend.rebuild（离线重算日/周/月快照，不调 GitHub / LLM）
+  resummarize.py      CLI：python -m backend.resummarize（全量重写详细易懂版中文简介）
   export_cloud.py     导出云端静态快照（ranking.json / status.json）
 cloudflare/
   worker.js           Cloudflare Worker：云端静态资源 + 登录鉴权 + 收藏/备注 API（D1）
@@ -94,7 +97,7 @@ cloudflare/
   prepare.mjs         构建 cloudflare/public：注入云端标记 + 拷贝前端 + 导出数据快照
 data/aihn.db          SQLite 数据（不入库）
 tools/                自检脚本
-功能规划.md           产品与技术规划（v1.5）
+功能规划.md           产品与技术规划（v1.7）
 ```
 
 ## API
@@ -129,6 +132,8 @@ node tools/live-check.mjs                         # 实时模式：[1-4] 接口 
 node tools/live-check.mjs --skip-refresh          # 同上，跳过真实更新（约 20 秒）
 node tools/refresh-ui-check.mjs                   # 实时模式：浏览器里点「立即更新」的交互链路（打桩后端响应，约 8 秒）
 node tools/ui-features-check.mjs                  # 实时模式：全库搜索 / 随机逛逛 / 可玩性筛选 / URL 深链（约 10 秒）
+.venv/bin/python -m backend.rebuild              # 改了榜单排序规则后：用库里缓存离线重算周/月榜快照（不耗 GitHub 配额）
+.venv/bin/python -m backend.resummarize          # 重写全部 AI 项目的中文简介（约 3–5 分钟，自动备份旧文案）
 CLOUD_PW='管理员密码' node tools/cloud-check.mjs   # 云端站点：登录/错误密码/云端收藏与备注/刷新恢复/退出登录
 node tools/cdp-check.mjs                          # 演示模式兜底（静态 8899 或 file://，无需后端）
 AIHN_BASE="http://127.0.0.1:8000/" node tools/contrast-check.mjs      # 对比度审计（实时）

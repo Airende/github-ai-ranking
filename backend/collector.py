@@ -91,6 +91,31 @@ def period_key_for(board_id: str, now_cn: datetime) -> str:
     return now_cn.strftime("%Y-%m-%d")
 
 
+def rank_top(rows: list[dict], gains: dict[str, dict], metric: str, top_n: int,
+             exclude_ids: set[int] | None = None) -> list[dict]:
+    """按 metric 降序取前 top_n 个正增长项目。
+
+    exclude_ids 中的项目先跳过（用于周榜剔除日榜、月榜剔除日榜+周榜）；若合格项目不足
+    top_n，再按原指标顺序从被跳过的项目里顺延补位，仍保持满额榜单。
+    """
+    excl = exclude_ids or set()
+    ordered = sorted(rows, key=lambda r: (-gains[r["full_name"]][metric], -r["stars"], r["repo_id"]))
+    picked: list[dict] = []
+    skipped: list[dict] = []
+    for r in ordered:
+        g = gains[r["full_name"]][metric]
+        if g <= 0:
+            continue
+        item = {"repo_id": r["repo_id"], "growth": g}
+        if r["repo_id"] in excl:
+            skipped.append(item)
+        elif len(picked) < top_n:
+            picked.append(item)
+    if len(picked) < top_n:
+        picked.extend(skipped[: top_n - len(picked)])
+    return picked
+
+
 def _classify_pool(llm: LLMClient | None, pool: dict[str, dict]) -> None:
     """对未分类的候选仓库做 AI 判定 + 主分类（结果永久缓存到 projects 表）。"""
     ids = [p["repo_id"] for p in pool.values()]
@@ -301,15 +326,10 @@ def _collect() -> str:
               if r["is_ai"] == 1 and r["category"] in CATEGORY_IDS and r["full_name"] in gains]
         log.info("AI projects in pool: %d", len(ai))
 
-        def ranked(rows: list[dict], metric: str) -> list[dict]:
-            rows = sorted(rows, key=lambda r: (-gains[r["full_name"]][metric], -r["stars"], r["repo_id"]))
-            out = []
-            for r in rows[: settings.top_n]:
-                g = gains[r["full_name"]][metric]
-                if g <= 0:
-                    continue
-                out.append({"repo_id": r["repo_id"], "growth": g})
-            return out
+        top_n = settings.top_n
+
+        def ranked(rows: list[dict], metric: str, exclude_ids: set[int] | None = None) -> list[dict]:
+            return rank_top(rows, gains, metric, top_n, exclude_ids)
 
         def rising(rows: list[dict]) -> list[dict]:
             """近 7 天涨速 = 近 7 天新增 ÷ 7 天前总 Star；基数 < 500 的不参与。"""
@@ -343,10 +363,17 @@ def _collect() -> str:
             log.info("newstar candidates: fresh=%d qualified=%d", fresh, len(cand))
             return [{"repo_id": r["repo_id"], "growth": g, "rate": round(rate, 4)} for rate, g, r in cand[: settings.top_n]]
 
+        # 跨榜互斥：日榜不变；周榜剔除当日日榜已上榜项目；月榜剔除日榜与周榜已上榜项目；
+        # 剔除后不足 top_n 时由 rank_top 按原指标顺延补位（保持 20 条满额）。
+        daily = ranked(ai, "d1")
+        daily_ids = {it["repo_id"] for it in daily}
+        weekly = ranked(ai, "d7", exclude_ids=daily_ids)
+        weekly_ids = {it["repo_id"] for it in weekly}
+        monthly = ranked(ai, "d30", exclude_ids=daily_ids | weekly_ids)
         boards: dict[str, list[dict]] = {
-            "daily": ranked(ai, "d1"),
-            "weekly": ranked(ai, "d7"),
-            "monthly": ranked(ai, "d30"),
+            "daily": daily,
+            "weekly": weekly,
+            "monthly": monthly,
             "rising": rising(ai),
             "newstar": newstar(ai),
         }
@@ -432,6 +459,8 @@ def _write_snapshots(boards: dict[str, list[dict]], now: datetime) -> None:
     captured_at = now.isoformat(timespec="seconds")
     for b in BOARDS:
         bid = b["id"]
+        if bid not in boards:
+            continue  # 只重算部分榜单时，未传入的榜单快照保持不变
         key = period_key_for(bid, now)
         prev = db.previous_snapshot(bid, key)
         rows = []

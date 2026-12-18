@@ -866,7 +866,7 @@
     if (meta) {
       meta.textContent = filtersActive()
         ? "显示 " + shown + " / " + total + " 个项目"
-        : board.prev + " · " + total + " 个项目 · " + newTotal + " 个新上榜";
+        : (board.note ? board.note + " · " : "") + board.prev + " · " + total + " 个项目 · " + newTotal + " 个新上榜";
     }
     if (exportBtn) exportBtn.hidden = true;
   }

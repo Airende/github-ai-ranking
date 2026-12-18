@@ -109,7 +109,11 @@ m = await ev(`({favCount: document.querySelector('#favCount').textContent, isFav
 ok(m.favCount === "1" && m.isFav === "true", "登录后收藏成功", m);
 
 await ev(`document.querySelector('.main-tab[data-view="fav"]').click()`);
-await sleep(400);
+const noteReady = await waitFor(`!!document.querySelector('#rankList .card[data-id="${favId}"] .note-add')`, 4000);
+if (!noteReady) {
+  console.log("  DEBUG fav view:", JSON.stringify(await ev(`({favTabActive: document.querySelector('.main-tab[data-view="fav"]').classList.contains('is-active'), cards: document.querySelectorAll('#rankList .card').length, ids: [...document.querySelectorAll('#rankList .card')].map(c => c.getAttribute('data-id')), empty: document.querySelector('#emptyState')?.innerText.slice(0, 60), tail: document.querySelector('#rankList .card')?.innerHTML.slice(-260)})`)));
+}
+ok(noteReady, "收藏夹卡片显示「添加个人备注」");
 await click(`#rankList .card[data-id="${favId}"] .note-add`);
 await sleep(200);
 await ev(`(()=>{const ta=document.querySelector('#rankList .card[data-id="${favId}"] textarea'); ta.value='云端备注测试'; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`);

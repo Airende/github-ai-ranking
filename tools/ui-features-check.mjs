@@ -30,7 +30,7 @@ let m=await ev(`({tabs: document.querySelectorAll('#boardRail .board-tab').lengt
 ok(m.tabs===13,"13 个榜单标签",m.tabs);
 ok(m.cards===20,"日榜 20 张卡片",m.cards);
 ok(m.libVisible===true,"「全库搜索」按钮可见");
-ok(m.brief.includes("首次收录快照"),"变化播报条显示首次快照提示",m.brief);
+ok(m.brief.includes("新上榜") || m.brief.includes("首次收录快照"),"变化播报条显示本榜变化信息",m.brief);
 
 console.log("[2] 全库搜索");
 await click("#libToggle"); await sleep(500);

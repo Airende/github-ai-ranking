@@ -79,13 +79,23 @@ ok(newstar.every((r) => r.growth >= 50), "新星榜门槛：近 7 天新增 ≥ 
 ok(newstar.every((r) => payload.projects[r.id].stars < 5000), "新星榜门槛：总 Star < 5000");
 ok(newstar.every((r) => payload.projects[r.id].created && payload.projects[r.id].created >= cutoff), "新星榜门槛：创建于近 90 天内", `cutoff=${cutoff} oldest=${newstar.map((r) => payload.projects[r.id].created).sort()[0]}`);
 ok(!newstar.some((r) => payload.rankings.weekly.slice(0, 5).some((w) => w.id === r.id)), "新星榜与周榜头部明显不同（更偏新兴小项目）", newstar[0].id);
+
+/* 日 / 周 / 月 跨榜互斥：周榜剔除日榜，月榜剔除日榜+周榜，不足顺延补位 */
+const dailyIds = new Set(payload.rankings.daily.map((r) => r.id));
+const weeklyIds = new Set(payload.rankings.weekly.map((r) => r.id));
+const monthlyIds = new Set(payload.rankings.monthly.map((r) => r.id));
+ok(payload.rankings.weekly.every((r) => !dailyIds.has(r.id)), "周榜不含当日日榜已上榜项目（0 重合）");
+ok(payload.rankings.monthly.every((r) => !dailyIds.has(r.id) && !weeklyIds.has(r.id)), "月榜不含日榜与周榜已上榜项目（0 重合）");
+ok(new Set([...dailyIds, ...weeklyIds, ...monthlyIds]).size === dailyIds.size + weeklyIds.size + monthlyIds.size, "日/周/月三榜合计无重复项目", `${new Set([...dailyIds, ...weeklyIds, ...monthlyIds]).size} 个不同项目`);
+ok(payload.rankings.daily.length === 20 && payload.rankings.weekly.length === 20 && payload.rankings.monthly.length === 20, "三榜剔除后仍保持 20 条满额（不足顺延补位）");
+ok(payload.boards.find((b) => b.id === "weekly").note && payload.boards.find((b) => b.id === "monthly").note, "周榜/月榜 meta 带剔除说明 note，页面可见");
 const nTop = payload.projects[newstar[0].id];
 console.log(`  新星榜第 1：${newstar[0].id} +${Math.round(newstar[0].rate * 100)}%（7 天 +${newstar[0].growth}，总 Star ${nTop.stars}，创建于 ${nTop.created}）`);
 
 /* 中文摘要 / 标签 / 真实元数据 */
 const entries = Object.entries(payload.projects);
 const zh = /[\u4e00-\u9fff]/;
-ok(entries.every(([, p]) => zh.test(p.desc) && p.desc.length >= 45 && p.desc.length <= 96), "全部项目摘要为 45–96 字的中文摘要");
+ok(entries.every(([, p]) => zh.test(p.desc) && p.desc.length >= 80 && p.desc.length <= 160), "全部项目简介为 80–160 字的中文简介（详细易懂版）", entries.filter(([, p]) => p.desc.length < 80 || p.desc.length > 160).slice(0, 3).map(([k, p]) => k + ":" + p.desc.length));
 ok(entries.every(([, p]) => p.tags.length === 3 && p.tags.every((t) => t.length >= 1 && t.length <= 16) && p.tags.some((t) => zh.test(t))), "全部项目有 3 个标签（不全为英文，且无被截断的半截词）");
 ok(entries.every(([, p]) => typeof p.descEn === "string" && p.stars > 0 && /^\d{4}-\d{2}-\d{2}T/.test(p.updated)), "保留英文原简介字段、总 Star 与最近推送时间");
 ok(entries.filter(([, p]) => p.descEn).length >= entries.length - 5, "英文原简介绝大多数非空（极少数仓库 GitHub 上本就没填 description）", entries.filter(([, p]) => !p.descEn).length + " 个为空");
@@ -121,8 +131,8 @@ for (const bid of ["daily", "newstar", "rag"]) {
   const c = payload.changes[bid];
   ok(c && c.total === payload.rankings[bid].length && c.new === payload.rankings[bid].filter((r) => r.delta === null).length && typeof c.dropped === "number" && c.prevCount >= 0, `${bid} 变化播报字段自洽（new/dropped/prevCount/total）`, JSON.stringify(c));
 }
-const dShort = entries.filter(([, p]) => p.desc.length < 55).map(([k, p]) => k + ":" + p.desc.length);
-console.log("  摘要字数范围:", Math.min(...entries.map(([, p]) => p.desc.length)), "-", Math.max(...entries.map(([, p]) => p.desc.length)), dShort.length ? "偏短: " + dShort.join(",") : "");
+const dShort = entries.filter(([, p]) => p.desc.length < 95).map(([k, p]) => k + ":" + p.desc.length);
+console.log("  简介字数范围:", Math.min(...entries.map(([, p]) => p.desc.length)), "-", Math.max(...entries.map(([, p]) => p.desc.length)), dShort.length ? "偏短: " + dShort.slice(0, 8).join(",") : "");
 
 /* 真实性抽查：拿 GitHub API 当前 Star 对照（允许抓取后继续增长） */
 console.log("\n[2] 真实性抽查：与 GitHub API 当前 Star 对比");

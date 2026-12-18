@@ -26,3 +26,7 @@ cloudflare/.dev.vars
 cloudflare/public/
 cloudflare/node_modules/
 cloudflare/.wrangler/
+
+# WorkBuddy 预览元数据 / 本地数据备份
+*.miora
+data/backups/

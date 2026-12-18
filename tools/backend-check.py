@@ -111,6 +111,22 @@ new_prev = db.previous_snapshot("daily", "2026-12-17")
 ok(new_prev == {rid: idx + 1 for idx, rid in enumerate(base_ids)}, "日榜上一期变为被改写后的 12-16")
 ok(db.current_snapshot("daily", "2026-12-17")[5]["delta"] == new_prev[boards_d2["daily"][5]["repo_id"]] - 6, "日榜 delta 按新的上一期重算")
 
+print("[5.5] 跨榜互斥去重：周榜剔除日榜，月榜剔除日榜+周榜，不足顺延补位")
+_fake = [{"repo_id": 100 + i, "full_name": f"r{i}", "stars": 1000 + i} for i in range(70)]
+_fg = {f"r{i}": {"d1": 100 - i if i < 20 else 10, "d7": 1000 - i, "d30": 5000 - i} for i in range(70)}
+_d = collector.rank_top(_fake, _fg, "d1", 20)
+_d_ids = {it["repo_id"] for it in _d}
+_w = collector.rank_top(_fake, _fg, "d7", 20, exclude_ids=_d_ids)
+_w_ids = {it["repo_id"] for it in _w}
+_m = collector.rank_top(_fake, _fg, "d30", 20, exclude_ids=_d_ids | _w_ids)
+ok(len(_d) == 20 and len(_w) == 20 and len(_m) == 20, "三榜各 20 条满额")
+ok(not (_d_ids & _w_ids) and not ((_d_ids | _w_ids) & {it["repo_id"] for it in _m}), "周榜与日榜 0 重合、月榜与日/周榜 0 重合")
+ok(_w[0]["repo_id"] == 100 + 20, "周榜第 1 = 剔除日榜后的 d7 最高项目（第 21 名顺延上来）", _w[0])
+_short = _fake[:5]
+_sw = collector.rank_top(_short, _fg, "d7", 4, exclude_ids={100, 101})
+ok([it["repo_id"] for it in _sw] == [102, 103, 104, 100], "剔除后不足 top_n 时按原指标顺延补位", [it["repo_id"] for it in _sw])
+ok(db.current_snapshot("weekly", "2026-W51") == snap_weekly and db.current_snapshot("agent", "2026-12-17") == snap_agent, "未传入的榜单在 _write_snapshots 中保持不变")
+
 print("[6] Star 历史涨星计算")
 anchor = datetime(2026, 12, 17, tzinfo=timezone.utc).date()  # 周四（UTC）
 sun_prev = datetime(2026, 12, 6, tzinfo=timezone.utc)
@@ -143,6 +159,8 @@ p = build_payload()
 ok(p is not None and p["meta"]["demo"] is False, "meta.demo=False（实时数据）")
 ok(len(p["boards"]) == 13 and set(p["rankings"].keys()) == set(BOARD_IDS), "13 个平级一级榜单（含「上升最快」「新星榜」），rankings 按 boardId 组织")
 ok(all(p["rankings"][b] for b in BOARD_IDS), "13 个榜单都至少有 1 条已入库项目")
+ok(p["boards"][1]["id"] == "weekly" and "note" in p["boards"][1] and p["boards"][2]["id"] == "monthly" and "note" in p["boards"][2]
+   and "note" not in p["boards"][0], "payload 榜单 meta：周榜/月榜带剔除说明 note，日榜不带")
 ok([b for b in p["boards"] if b["id"] == "rising"][0]["metric"] == "rate"
    and [b for b in p["boards"] if b["id"] == "newstar"][0]["metric"] == "rate"
    and [b for b in p["boards"] if b["id"] == "daily"][0]["metric"] == "growth",

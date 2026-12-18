@@ -183,7 +183,11 @@ def build_payload() -> dict | None:
             "source": "github-trending+api+star-history / deepseek",
         },
         "boards": [
-            {**{k: b[k] for k in ("id", "type", "name", "tab", "eyebrow", "prev", "desc")}, "metric": b.get("metric", "growth")}
+            {
+                **{k: b[k] for k in ("id", "type", "name", "tab", "eyebrow", "prev", "desc") if k in b},
+                **({"note": b["note"]} if b.get("note") else {}),
+                "metric": b.get("metric", "growth"),
+            }
             for b in BOARDS
         ],
         "features": {
