@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="AI GitHub 涨星榜">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3DB4FF"/>
+      <stop offset=".46" stop-color="#0A7BF0"/>
+      <stop offset="1" stop-color="#0832A8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".2" cy=".1" r=".78">
+      <stop offset="0" stop-color="#9CE4FF" stop-opacity=".52"/>
+      <stop offset=".55" stop-color="#9CE4FF" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#9CE4FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".62"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity=".18"/>
+    </linearGradient>
+    <linearGradient id="star" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE98F"/>
+      <stop offset="1" stop-color="#FFB21E"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#04267A" flood-opacity=".35"/>
+    </filter>
+  </defs>
+
+  <!-- 背景 -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+
+  <!-- 三根递增柱：榜单 -->
+  <g filter="url(#soft)">
+    <rect x="104" y="322" width="58" height="86" rx="18" fill="url(#bar)" opacity=".62"/>
+    <rect x="184" y="276" width="58" height="132" rx="18" fill="url(#bar)" opacity=".82"/>
+    <rect x="264" y="224" width="58" height="184" rx="18" fill="#FFFFFF" opacity=".5"/>
+  </g>
+
+  <!-- 上升折线箭头：涨星趋势 -->
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M118 310 L194 236 L250 282 L336 190" stroke-width="34"/>
+  </g>
+  <path d="M368 156 L349.5 237.3 L288.1 179.9 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round"/>
+
+  <!-- 金色 AI 新星 -->
+  <path d="M392 86
+           Q392 132 438 132
+           Q392 132 392 178
+           Q392 132 346 132
+           Q392 132 392 86 Z"
+        fill="url(#star)" stroke="#FFE07A" stroke-width="6" stroke-linejoin="round"/>
+</svg>

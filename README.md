@@ -74,6 +74,8 @@ index.html            前端单页（13 个一级榜单、全库搜索、可玩�
 assets/styles.css     样式（浅/深色令牌，红涨绿跌）
 assets/app.js         交互脚本：优先 /api/ranking 实时数据（localStorage 缓存秒开），否则演示数据
 assets/data.js        内置演示数据（file:// 或后端未就绪时的兜底）
+assets/icon.svg       应用图标矢量源（圆角版，用作 favicon；含方形全幅 PNG 导出：icon-192/512、apple-touch-icon 180、favicon.ico / favicon-32）
+assets/site.webmanifest  PWA / 桌面快捷方式清单（名称「AI GitHub 涨星榜 / 涨星榜」、standalone、图标）
 backend/
   config.py           .env 配置加载
   catalog.py          13 个榜单定义（「上升最快」「新星榜」带 metric=rate）、语言配色、分类检索式、新库检索式、6 个可玩性特征目录

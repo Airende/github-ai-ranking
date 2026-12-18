@@ -29,10 +29,8 @@ const cloudHtml = html.replace(
 );
 writeFileSync(join(outDir, "index.html"), cloudHtml);
 
-// 2. 前端资源
-for (const f of ["app.js", "styles.css", "data.js"]) {
-  cpSync(join(root, "assets", f), join(outDir, "assets", f));
-}
+// 2. 前端资源（含图标与 site.webmanifest）
+cpSync(join(root, "assets"), join(outDir, "assets"), { recursive: true });
 
 // 3. 导出真实数据快照
 const venvPython = join(root, ".venv", "bin", "python");

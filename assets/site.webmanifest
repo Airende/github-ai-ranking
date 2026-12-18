@@ -1,0 +1,17 @@
+{
+  "name": "AI GitHub 涨星榜",
+  "short_name": "涨星榜",
+  "description": "AI 领域 GitHub 涨星排行榜：日/周/月榜、上升最快、新星榜与 8 大分类榜，支持全库搜索、可玩性筛选与云端收藏夹。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4F6F9",
+  "theme_color": "#0A84FF",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
