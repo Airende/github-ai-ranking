@@ -128,7 +128,7 @@ ok(m.note === "云端备注测试", "刷新后备注仍在", m.note);
 
 console.log("[5] 退出登录与数据清理");
 await click("#authBtn");
-await sleep(700);
+await waitFor(`document.querySelector('#authBtn').innerText.trim()==='登录' && document.querySelector('#favCount').textContent==='0'`, 5000);
 m = await ev(`({authText: document.querySelector('#authBtn').innerText.trim(), favCount: document.querySelector('#favCount').textContent})`);
 ok(m.authText === "登录" && m.favCount === "0", "退出登录后顶栏恢复「登录」且收藏清空", m);
 await ev(`document.querySelector('.main-tab[data-view="fav"]').click()`);

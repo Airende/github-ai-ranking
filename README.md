@@ -24,7 +24,8 @@ cp .env.example .env        # 填入 GITHUB_TOKEN 与 LLM_API_KEY
 
 ## 云端部署（Cloudflare Workers + D1）
 
-线上地址：<https://github-ai-ranking.airende.workers.dev>（公开，数据为发布时的实时快照）
+线上地址：<https://airende.vip>（同时支持 <https://www.airende.vip>；公开，数据为发布时的实时快照）
+备用 workers.dev 地址：<https://github-ai-ranking.speedreadingstudio.workers.dev>（国内网络被污染，仅作海外/代理备用）
 
 - **架构**：Cloudflare Workers 托管静态前端（`index.html` + `assets/`）+ 静态数据快照（`data/ranking.json`、`data/status.json`）+ 边缘 API；收藏与备注存入 Cloudflare D1 表 `favorites`。
 - **登录**：云端模式下，收藏/备注需要管理员账号 `airende` 登录（顶栏「登录」按钮，密码通过 Worker Secret `ADMIN_PASSWORD` 配置，会话是 HMAC 签名 HttpOnly Cookie，30 天有效）。未登录只能浏览，不能收藏；其他任何账号无法登录。
@@ -35,10 +36,12 @@ cp .env.example .env        # 填入 GITHUB_TOKEN 与 LLM_API_KEY
 cd cloudflare
 npm install                      # 首次
 node prepare.mjs                 # 生成 public/（注入 AIHN_CLOUD、导出 ranking.json / status.json）
-npx wrangler deploy              # 需已 wrangler login
+CLOUDFLARE_ACCOUNT_ID=b97da3f096a22feecf03237863600ca4 npx wrangler deploy   # 域名所在账号（快速阅读系统）
 ```
 
-- **修改登录密码**：`cd cloudflare && npx wrangler secret put ADMIN_PASSWORD`（输入新密码）；`SESSION_SECRET` 同理，改后所有旧会话失效。
+> 账号说明：域名 `airende.vip` 在账号「快速阅读系统」（`b97da3...`），Worker 与 D1 也部署在该账号；`wrangler login` 后同时能看到 `airende098@gmail.com` 的旧账号（`8ede...`，旧部署已弃用）。部署/放密钥/D1 命令都要带 `CLOUDFLARE_ACCOUNT_ID=b97da3f096a22feecf03237863600ca4`，自定义域名路由写在 `cloudflare/wrangler.toml` 的 `routes` 里。
+
+- **修改登录密码**：`cd cloudflare && CLOUDFLARE_ACCOUNT_ID=b97da3f096a22feecf03237863600ca4 npx wrangler secret put ADMIN_PASSWORD`（输入新密码）；`SESSION_SECRET` 同理，改后所有旧会话失效。
 - **云端口径**：`cloudflare/worker.js`（API + 鉴权 + D1 收藏）、`cloudflare/schema.sql`（D1 建表）、`cloudflare/prepare.mjs`（站点构建）、`backend/export_cloud.py`（快照导出）。
 
 ## 数据口径（全部为真实数据）
