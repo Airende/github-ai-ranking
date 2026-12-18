@@ -24,7 +24,7 @@ cp .env.example .env        # 填入 GITHUB_TOKEN 与 LLM_API_KEY
 
 ## 云端部署（Cloudflare Workers + D1）
 
-线上地址：<https://airende.vip>（同时支持 <https://www.airende.vip>；公开，数据为发布时的实时快照）
+线上地址：<https://github-ranking.airende.vip>（同时支持 <https://airende.vip> / <https://www.airende.vip>；公开，数据为发布时的实时快照）
 备用 workers.dev 地址：<https://github-ai-ranking.speedreadingstudio.workers.dev>（国内网络被污染，仅作海外/代理备用）
 
 - **架构**：Cloudflare Workers 托管静态前端（`index.html` + `assets/`）+ 静态数据快照（`data/ranking.json`、`data/status.json`）+ 边缘 API；收藏与备注存入 Cloudflare D1 表 `favorites`。
