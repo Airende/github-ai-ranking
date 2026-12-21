@@ -4,8 +4,6 @@ compatibility_date = "2026-12-17"
 workers_dev = true
 preview_urls = false
 routes = [
-  { pattern = "airende.vip", custom_domain = true },
-  { pattern = "www.airende.vip", custom_domain = true },
   { pattern = "github-ranking.airende.vip", custom_domain = true },
 ]
 
