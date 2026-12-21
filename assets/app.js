@@ -441,18 +441,18 @@
     }
     return legacyCopy(text);
   }
-  /* GitHub 通用 ZIP 下载地址：自动指向仓库默认分支最新代码 */
-  function zipUrlFor(id) {
-    return "https://github.com/" + id + "/archive/HEAD.zip";
+  /* GitHub 仓库 HTTPS 克隆地址（与仓库页「Code → HTTPS」框内一致，可用于 git clone） */
+  function repoHttpUrl(id) {
+    return "https://github.com/" + id + ".git";
   }
-  function copyZipUrl(id, btn) {
-    var url = zipUrlFor(id);
+  function copyRepoUrl(id, btn) {
+    var url = repoHttpUrl(id);
     copyText(url).then(function () {
       if (btn) {
         btn.classList.add("is-done");
         setTimeout(function () { btn.classList.remove("is-done"); }, 1200);
       }
-      showToast("已复制下载地址：" + url, { icon: "download", duration: 3800 });
+      showToast("已复制仓库地址：" + url, { icon: "check", duration: 3800 });
     }).catch(function () {
       showToast("复制失败，请手动复制：" + url, { icon: "info", duration: 6000 });
     });
@@ -776,8 +776,8 @@
             '<span class="repo-owner">' + esc(owner) + '</span><span class="repo-slash">/</span><span class="repo-name">' + esc(repo) + "</span>" +
             '<svg class="repo-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="8 7 17 7 17 16"/></svg>' +
           "</a></h3>" +
-          '<button type="button" class="copy-url-btn" data-action="copy-zip" data-id="' + esc(id) + '" ' +
-            'aria-label="复制 ' + esc(id) + ' 的下载地址" title="复制 ZIP 下载地址（默认分支最新代码，可直接用浏览器 / wget / curl 下载）">' +
+          '<button type="button" class="copy-url-btn" data-action="copy-repo-url" data-id="' + esc(id) + '" ' +
+            'aria-label="复制 ' + esc(id) + ' 的仓库 HTTPS 地址" title="复制仓库 HTTPS 地址：https://github.com/' + esc(id) + '.git（与 GitHub 页面 Code → HTTPS 一致，可 git clone）">' +
             icon("copy") + "</button>" +
           '<span class="cat-tag">' + esc(catBoard.name) + "</span>" +
           '<span class="lang"><i class="lang-dot" style="background:' + esc(langColor(p.lang)) + '" aria-hidden="true"></i>' + esc(p.lang) + "</span>" +
@@ -1542,7 +1542,7 @@
         var action = actionEl.getAttribute("data-action");
         var id = actionEl.getAttribute("data-id");
         if (action === "toggle-fav") toggleFav(id);
-        else if (action === "copy-zip") copyZipUrl(id, actionEl);
+        else if (action === "copy-repo-url") copyRepoUrl(id, actionEl);
         else if (action === "edit-note") startEditNote(id);
         else if (action === "save-note") saveNote(id);
         else if (action === "cancel-note") cancelEditNote(id);

@@ -380,7 +380,7 @@ m = await evaluate(`(() => {
 ok(m.sparks === 20, "日榜 20 张卡片都有 7 根迷你柱状图", m.sparks);
 ok(m.briefVisible && m.briefText.includes("本榜变化"), "榜单变化播报条可见", m.briefText.slice(0, 80));
 ok(m.featRow === false && m.langSel === false, "可玩性筛选条与语言筛选下拉框已移除");
-ok(m.copyBtns === 20 && m.copyTitle.includes("ZIP 下载地址"), "每张卡片都有复制 ZIP 下载地址按钮", m.copyBtns);
+ok(m.copyBtns === 20 && m.copyTitle.includes("仓库 HTTPS 地址"), "每张卡片都有复制仓库 HTTPS 地址按钮", m.copyBtns);
 ok(m.badges >= 10, "多数卡片带可玩性徽章", m.badges);
 ok(m.fixBtns === 0, "卡片不再带分类纠错入口", m.fixBtns);
 await shot("live-desktop-features.png");
