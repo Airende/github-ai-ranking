@@ -458,6 +458,17 @@ svg.ico.ico-sun { display: none; }
   font-size: 16px; line-height: 1.35; letter-spacing: -.1px;
   text-decoration: none; overflow-wrap: anywhere; border-radius: 6px;
 }
+.copy-url-btn {
+  flex: 0 0 auto; display: inline-grid; place-items: center;
+  width: 26px; height: 26px; margin: 0 2px 0 -4px; padding: 0;
+  border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--faint); cursor: pointer;
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease;
+}
+.copy-url-btn .ico { width: 14px; height: 14px; }
+.copy-url-btn:hover { color: var(--primary); background: var(--tint); border-color: var(--tint-strong); }
+.copy-url-btn:active { transform: scale(.94); }
+.copy-url-btn.is-done { color: var(--primary); background: var(--tint); border-color: var(--primary-2); }
 .repo-owner { color: var(--sub); font-weight: 550; }
 .repo-slash { color: var(--faint); font-weight: 400; margin: 0 1px; }
 .repo-name { color: var(--ink); font-weight: 700; }
@@ -618,7 +629,7 @@ svg.ico.ico-sun { display: none; }
 }
 .toast.is-leaving { animation: toast-out .18s ease forwards; }
 .toast > .ico { width: 16px; height: 16px; }
-.toast-msg { flex: 1 1 auto; min-width: 0; }
+.toast-msg { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .toast-action {
   flex: 0 0 auto; height: 28px; padding: 0 11px; border: 0; border-radius: 8px;
   background: var(--toast-action-bg); color: inherit; font-size: 12.5px; font-weight: 600;
@@ -893,6 +904,8 @@ svg.ico.ico-sun { display: none; }
   .spark { gap: 1.5px; }
   .spark i { width: 3.5px; }
   .fav-btn { width: 40px; height: 40px; border-radius: 12px; }
+  .copy-url-btn { width: 34px; height: 34px; margin: 0 0 0 -6px; border-radius: 10px; }
+  .copy-url-btn .ico { width: 16px; height: 16px; }
   .note-add { height: 34px; }
 
   .empty { padding: 40px 18px 44px; border-radius: 16px; }

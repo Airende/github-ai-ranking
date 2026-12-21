@@ -370,6 +370,7 @@
     search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
     info: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
     shuffle: '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
     alert: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="13"/><line x1="12" y1="16.5" x2="12.01" y2="16.5"/>',
     user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
@@ -415,6 +416,48 @@
     toastEl = el;
     toastTimer = setTimeout(close, opts.duration || 4200);
   }
+  /* ---------------- 复制到剪贴板 ---------------- */
+  function legacyCopy(text) {
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      ta.style.left = "-1000px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      if (ok) resolve(); else reject(new Error("copy failed"));
+    });
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(function () { return legacyCopy(text); });
+    }
+    return legacyCopy(text);
+  }
+  /* GitHub 通用 ZIP 下载地址：自动指向仓库默认分支最新代码 */
+  function zipUrlFor(id) {
+    return "https://github.com/" + id + "/archive/HEAD.zip";
+  }
+  function copyZipUrl(id, btn) {
+    var url = zipUrlFor(id);
+    copyText(url).then(function () {
+      if (btn) {
+        btn.classList.add("is-done");
+        setTimeout(function () { btn.classList.remove("is-done"); }, 1200);
+      }
+      showToast("已复制下载地址：" + url, { icon: "download", duration: 3800 });
+    }).catch(function () {
+      showToast("复制失败，请手动复制：" + url, { icon: "info", duration: 6000 });
+    });
+  }
+
   function announce(msg) {
     var live = $("#liveStatus");
     if (live) live.textContent = msg;
@@ -733,6 +776,9 @@
             '<span class="repo-owner">' + esc(owner) + '</span><span class="repo-slash">/</span><span class="repo-name">' + esc(repo) + "</span>" +
             '<svg class="repo-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="8 7 17 7 17 16"/></svg>' +
           "</a></h3>" +
+          '<button type="button" class="copy-url-btn" data-action="copy-zip" data-id="' + esc(id) + '" ' +
+            'aria-label="复制 ' + esc(id) + ' 的下载地址" title="复制 ZIP 下载地址（默认分支最新代码，可直接用浏览器 / wget / curl 下载）">' +
+            icon("copy") + "</button>" +
           '<span class="cat-tag">' + esc(catBoard.name) + "</span>" +
           '<span class="lang"><i class="lang-dot" style="background:' + esc(langColor(p.lang)) + '" aria-hidden="true"></i>' + esc(p.lang) + "</span>" +
         "</div>" +
@@ -1496,6 +1542,7 @@
         var action = actionEl.getAttribute("data-action");
         var id = actionEl.getAttribute("data-id");
         if (action === "toggle-fav") toggleFav(id);
+        else if (action === "copy-zip") copyZipUrl(id, actionEl);
         else if (action === "edit-note") startEditNote(id);
         else if (action === "save-note") saveNote(id);
         else if (action === "cancel-note") cancelEditNote(id);
