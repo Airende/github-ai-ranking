@@ -788,6 +788,9 @@
             '<span class="repo-owner">' + esc(owner) + '</span><span class="repo-slash">/</span><span class="repo-name">' + esc(repo) + "</span>" +
             '<svg class="repo-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="8 7 17 7 17 16"/></svg>' +
           "</a></h3>" +
+          '<button type="button" class="copy-url-btn" data-action="copy-repo-url" data-id="' + esc(id) + '" ' +
+            'aria-label="复制 ' + esc(id) + ' 的仓库 HTTPS 地址" title="复制仓库 HTTPS 地址：https://github.com/' + esc(id) + '.git（与 GitHub 页面 Code → HTTPS 一致，可 git clone）">' +
+            icon("copy") + "</button>" +
           '<span class="cat-tag">' + esc(catBoard.name) + "</span>" +
           '<span class="lang"><i class="lang-dot" style="background:' + esc(langColor(p.lang)) + '" aria-hidden="true"></i>' + esc(p.lang) + "</span>" +
         "</div>" +
@@ -806,14 +809,9 @@
           '<span class="total" title="总 Star 数：' + p.stars + '">' + icon("star") + esc(fmtNum(p.stars)) + "</span>" +
           sparkHtml(p.spark) +
         "</div>" +
-        '<div class="card-actions">' +
-          '<button type="button" class="copy-url-btn" data-action="copy-repo-url" data-id="' + esc(id) + '" ' +
-            'aria-label="复制 ' + esc(id) + ' 的仓库 HTTPS 地址" title="复制仓库 HTTPS 地址：https://github.com/' + esc(id) + '.git（与 GitHub 页面 Code → HTTPS 一致，可 git clone）">' +
-            icon("copy") + "</button>" +
-          '<button type="button" class="fav-btn" data-action="toggle-fav" data-id="' + esc(id) + '" aria-pressed="' + favOn + '" ' +
-            'aria-label="' + (favOn ? "取消收藏 " : "收藏 ") + esc(id) + '" title="' + (favOn ? "取消收藏" : "加入收藏夹") + '">' +
-            icon("bookmark") + "</button>" +
-        "</div>" +
+        '<button type="button" class="fav-btn" data-action="toggle-fav" data-id="' + esc(id) + '" aria-pressed="' + favOn + '" ' +
+          'aria-label="' + (favOn ? "取消收藏 " : "收藏 ") + esc(id) + '" title="' + (favOn ? "取消收藏" : "加入收藏夹") + '">' +
+          icon("bookmark") + "</button>" +
       "</div>" +
     "</li>";
   }

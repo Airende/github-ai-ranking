@@ -464,17 +464,17 @@ svg.ico.ico-sun { display: none; }
   font-size: 16px; line-height: 1.35; letter-spacing: -.1px;
   text-decoration: none; overflow-wrap: anywhere; border-radius: 6px;
 }
-.card-actions { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .copy-url-btn {
-  flex: 0 0 auto; width: 40px; height: 40px; display: grid; place-items: center; padding: 0;
-  border: 1px solid var(--line); border-radius: 12px;
-  background: var(--surface); color: var(--sub); cursor: pointer;
-  transition: border-color .16s ease, background-color .16s ease, color .16s ease, transform .12s ease;
+  flex: 0 0 auto; display: inline-grid; place-items: center;
+  width: 26px; height: 26px; margin: 0 2px 0 -4px; padding: 0;
+  border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--faint); cursor: pointer;
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease, transform .12s ease;
 }
-.copy-url-btn .ico { width: 17px; height: 17px; }
-.copy-url-btn:hover { border-color: var(--primary-2); color: var(--primary); background: var(--tint); }
+.copy-url-btn .ico { width: 14px; height: 14px; }
+.copy-url-btn:hover { color: var(--primary); background: var(--tint); border-color: var(--tint-strong); }
 .copy-url-btn:active { transform: scale(.94); }
-.copy-url-btn.is-done { border-color: var(--primary-2); color: var(--primary); background: var(--tint); }
+.copy-url-btn.is-done { color: var(--primary); background: var(--tint); border-color: var(--primary-2); }
 .repo-owner { color: var(--sub); font-weight: 550; }
 .repo-slash { color: var(--faint); font-weight: 400; margin: 0 1px; }
 .repo-name { color: var(--ink); font-weight: 700; }
@@ -872,7 +872,6 @@ body.is-booting .list-head::after {
     grid-area: stats; justify-content: space-between; gap: 10px;
     padding-top: 10px; border-top: 1px dashed var(--line);
   }
-  .card-actions { flex-direction: row; gap: 8px; }
   .stat-stack { flex-direction: row; align-items: center; gap: 10px; flex-wrap: wrap; }
   .stat-label { order: 2; }
   .growth { order: 1; font-size: 16px; }
@@ -968,9 +967,10 @@ body.is-booting .list-head::after {
   .total { font-size: 12.5px; }
   .spark { gap: 1.5px; }
   .spark i { width: 3.5px; }
-  .card-actions { flex-direction: row; gap: 6px; }
-  .fav-btn, .copy-url-btn { width: 44px; height: 44px; border-radius: 12px; }
-  .fav-btn .ico, .copy-url-btn .ico { width: 17px; height: 17px; }
+  .copy-url-btn { width: 36px; height: 36px; margin: 0 0 0 -5px; border-radius: 10px; }
+  .copy-url-btn .ico { width: 16px; height: 16px; }
+  .fav-btn { width: 44px; height: 44px; border-radius: 12px; }
+  .fav-btn .ico { width: 17px; height: 17px; }
   .note-add { height: 44px; }
 
   .empty { padding: 40px 18px 44px; border-radius: 16px; }
@@ -1003,6 +1003,7 @@ body.is-booting .list-head::after {
     content: ""; position: absolute; inset: -2px;
   }
   .btn-auth::after { inset: -2px; }
+  .copy-url-btn::after { inset: -4px; }
 
   /* 骨架屏移动端 */
   body.is-booting .list-head { min-height: 58px; }
