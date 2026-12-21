@@ -23,11 +23,12 @@
     return null;
   }
 
-  /* 打开页面先秒开：有上次后端数据缓存就用缓存，否则退回内置演示数据 */
-  var DATA = readCache() || window.AIHN_DATA;
-  var LIVE = !!(DATA && DATA.meta && DATA.meta.demo === false);
+  /* 打开页面先秒开：有上次后端数据缓存就用缓存；本地模式无缓存退回内置演示数据 */
   var CLOUD = !!window.AIHN_CLOUD; // Cloudflare 云端部署模式：收藏走服务端，仅 airende 登录后可用
-  if (!DATA) {
+  var DATA = readCache() || (CLOUD ? null : window.AIHN_DATA);
+  var LIVE = !!(DATA && DATA.meta && DATA.meta.demo === false);
+  var bootLoaded = false; // 云端无缓存时先拉取真实数据再初始化，避免闪现演示数据
+  if (!DATA && !CLOUD) {
     document.addEventListener("DOMContentLoaded", function () {
       var el = document.getElementById("emptyState");
       if (el) {
@@ -40,7 +41,7 @@
 
   /* ---------------- 常量与存储 ---------------- */
   var KEYS = { favs: "aihn-favs-v2", theme: "aihn-theme", lastUpdate: "aihn-lastUpdate" };
-  var BOARDS = DATA.boards;
+  var BOARDS = DATA ? DATA.boards : [];
   var BOARD_IDS = BOARDS.map(function (b) { return b.id; });
   var MAX_NOTE = 120;
   var LIB_BOARD = "__library"; // 全库搜索收藏时记录的来源标识
@@ -349,6 +350,10 @@
       if (!isNaN(liveDate.getTime())) return liveDate;
     }
     var saved = store.get(KEYS.lastUpdate, null);
+    if (!DATA || !DATA.meta) {
+      var cached = saved ? new Date(saved) : new Date();
+      return isNaN(cached.getTime()) ? new Date() : cached;
+    }
     var candidate = saved ? new Date(saved) : new Date(DATA.meta.lastUpdate);
     if (isNaN(candidate.getTime())) candidate = new Date(DATA.meta.lastUpdate);
     return candidate;
@@ -553,6 +558,13 @@
     }
   }
 
+  /* 榜单条使用短标签，让 13 个一级榜单在桌面端一屏完整显示；完整名称仍在标题与 tooltip 中 */
+  var RAIL_TABS = {
+    agent: "Agent", multimodal: "多模态", productivity: "办公效率", devtools: "开发工具",
+    inference: "推理优化", gaming: "AI 游戏", rag: "RAG", learning: "学习资料"
+  };
+  function railTabLabel(b) { return RAIL_TABS[b.id] || b.tab; }
+
   /* 一级榜单切换条：全部榜单同层并列（日 / 周 / 月 / 上升最快 + 分类榜 8 个，仅以细分隔线区分类型，不构成层级） */
   function renderBoardRail() {
     var rail = $("#boardRail");
@@ -560,7 +572,7 @@
     var html = "";
     BOARDS.forEach(function (b, i) {
       html += '<button type="button" class="board-tab" data-board="' + esc(b.id) + '" aria-pressed="false" title="' +
-        esc(b.desc) + '">' + esc(b.tab) + "</button>";
+        esc(b.name + "：" + b.desc) + '">' + esc(railTabLabel(b)) + "</button>";
       if (b.type === "period" && BOARDS[i + 1] && BOARDS[i + 1].type !== "period") {
         html += '<span class="board-divider" aria-hidden="true"></span>';
       }
@@ -664,7 +676,7 @@
       return '<span class="delta delta-down" title="较本榜上一期快照下降 ' + n + ' 位" aria-label="较上一期下降 ' + n + ' 位">' +
         icon("arrowDown") + n + "</span>";
     }
-    return '<span class="delta delta-same" title="排名与上一期快照持平" aria-label="排名持平">—</span>';
+    return ""; // 名次持平不展示徽章，减少视觉噪音
   }
 
   function noteBlockHtml(entry) {
@@ -776,9 +788,6 @@
             '<span class="repo-owner">' + esc(owner) + '</span><span class="repo-slash">/</span><span class="repo-name">' + esc(repo) + "</span>" +
             '<svg class="repo-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="8 7 17 7 17 16"/></svg>' +
           "</a></h3>" +
-          '<button type="button" class="copy-url-btn" data-action="copy-repo-url" data-id="' + esc(id) + '" ' +
-            'aria-label="复制 ' + esc(id) + ' 的仓库 HTTPS 地址" title="复制仓库 HTTPS 地址：https://github.com/' + esc(id) + '.git（与 GitHub 页面 Code → HTTPS 一致，可 git clone）">' +
-            icon("copy") + "</button>" +
           '<span class="cat-tag">' + esc(catBoard.name) + "</span>" +
           '<span class="lang"><i class="lang-dot" style="background:' + esc(langColor(p.lang)) + '" aria-hidden="true"></i>' + esc(p.lang) + "</span>" +
         "</div>" +
@@ -797,9 +806,14 @@
           '<span class="total" title="总 Star 数：' + p.stars + '">' + icon("star") + esc(fmtNum(p.stars)) + "</span>" +
           sparkHtml(p.spark) +
         "</div>" +
-        '<button type="button" class="fav-btn" data-action="toggle-fav" data-id="' + esc(id) + '" aria-pressed="' + favOn + '" ' +
-          'aria-label="' + (favOn ? "取消收藏 " : "收藏 ") + esc(id) + '" title="' + (favOn ? "取消收藏" : "加入收藏夹") + '">' +
-          icon("bookmark") + "</button>" +
+        '<div class="card-actions">' +
+          '<button type="button" class="copy-url-btn" data-action="copy-repo-url" data-id="' + esc(id) + '" ' +
+            'aria-label="复制 ' + esc(id) + ' 的仓库 HTTPS 地址" title="复制仓库 HTTPS 地址：https://github.com/' + esc(id) + '.git（与 GitHub 页面 Code → HTTPS 一致，可 git clone）">' +
+            icon("copy") + "</button>" +
+          '<button type="button" class="fav-btn" data-action="toggle-fav" data-id="' + esc(id) + '" aria-pressed="' + favOn + '" ' +
+            'aria-label="' + (favOn ? "取消收藏 " : "收藏 ") + esc(id) + '" title="' + (favOn ? "取消收藏" : "加入收藏夹") + '">' +
+            icon("bookmark") + "</button>" +
+        "</div>" +
       "</div>" +
     "</li>";
   }
@@ -819,7 +833,7 @@
     }
     return '<span class="empty-icon" aria-hidden="true">' + icon("search") + "</span>" +
       "<h3>没有找到符合条件的项目</h3>" +
-      "<p>换个关键词，或者放宽语言、新上榜与收藏筛选后再试试。</p>" +
+      "<p>换个关键词，或者放宽新上榜或收藏筛选后再试试。</p>" +
       '<button type="button" class="btn-primary" data-action="clear-filters">清除全部筛选</button>';
   }
 
@@ -866,7 +880,7 @@
     if (meta) {
       meta.textContent = filtersActive()
         ? "显示 " + shown + " / " + total + " 个项目"
-        : (board.note ? board.note + " · " : "") + board.prev + " · " + total + " 个项目 · " + newTotal + " 个新上榜";
+        : (board.note ? board.note + " · " : "") + board.prev + " · " + total + " 个项目";
     }
     if (exportBtn) exportBtn.hidden = true;
   }
@@ -1594,6 +1608,65 @@
     if (exportBtn) exportBtn.addEventListener("click", exportFavs);
   }
 
+  /* ---------------- 云端首屏加载骨架（避免先闪现演示数据） ---------------- */
+  function showBootSkeleton() {
+    document.body.classList.add("is-booting");
+    var rail = $("#boardRail");
+    if (rail) {
+      var pills = "";
+      for (var i = 0; i < 7; i++) pills += '<span class="sk sk-pill" aria-hidden="true"></span>';
+      rail.innerHTML = pills;
+    }
+    var list = $("#rankList");
+    if (list) {
+      var cards = "";
+      for (var j = 0; j < 4; j++) {
+        cards += '<li class="sk-card" aria-hidden="true">' +
+          '<div class="sk-col"><span class="sk sk-rank"></span><span class="sk sk-pill-sm"></span></div>' +
+          '<div class="sk-body">' +
+            '<span class="sk sk-line w50 tall"></span>' +
+            '<span class="sk sk-line w100"></span><span class="sk sk-line w96"></span><span class="sk sk-line w72"></span>' +
+            '<div class="sk-row"><span class="sk sk-chip"></span><span class="sk sk-chip"></span><span class="sk sk-chip"></span></div>' +
+            '<span class="sk sk-line w42 sm"></span>' +
+          '</div>' +
+          '<div class="sk-side"><span class="sk sk-num"></span><span class="sk sk-line w60 sm"></span><span class="sk sk-spark"></span></div>' +
+        '</li>';
+      }
+      list.innerHTML = cards;
+    }
+  }
+  function showBootError() {
+    document.body.classList.remove("is-booting");
+    var toolbar = $(".toolbar"); if (toolbar) toolbar.hidden = true;
+    var head = $(".list-head"); if (head) head.hidden = true;
+    var list = $("#rankList"); if (list) list.innerHTML = "";
+    var empty = $("#emptyState");
+    if (empty) {
+      empty.hidden = false;
+      empty.innerHTML = '<span class="empty-icon" aria-hidden="true">' + icon("alert") + "</span>" +
+        "<h3>榜单加载失败</h3>" +
+        "<p>暂时获取不到云端数据，可能是网络波动，请稍后重试。</p>" +
+        '<button type="button" class="btn-primary" id="bootRetry">重新加载</button>';
+      var btn = $("#bootRetry");
+      if (btn) btn.addEventListener("click", function () { location.reload(); });
+    }
+  }
+  function bootCloud() {
+    showBootSkeleton();
+    apiGet("/api/ranking").then(function (payload) {
+      if (!payload || !payload.meta || payload.meta.demo !== false || !payload.rankings || !payload.projects) {
+        throw new Error("bad payload");
+      }
+      DATA = payload;
+      LIVE = true;
+      BOARDS = DATA.boards;
+      BOARD_IDS = BOARDS.map(function (b) { return b.id; });
+      bootLoaded = true;
+      document.body.classList.remove("is-booting");
+      init();
+    }).catch(function () { showBootError(); });
+  }
+
   /* ---------------- 初始化 ---------------- */
   function init() {
     var initialTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
@@ -1606,7 +1679,12 @@
     updateSourceUi();
     ensureActiveBoardVisible();
     // 打开页面即向后端拉一次最新缓存数据；拿不到（file:// 或无后端）就继续用演示数据
-    pullFromServer(false).then(function () { ensureActiveBoardVisible(); checkAutoUpdate(); });
+    if (bootLoaded) {
+      ensureActiveBoardVisible();
+      checkAutoUpdate();
+    } else {
+      pullFromServer(false).then(function () { ensureActiveBoardVisible(); checkAutoUpdate(); });
+    }
     renderAuthUi();
     if (CLOUD) {
       apiSend("/api/auth/me").then(function (j) {
@@ -1619,9 +1697,12 @@
     }
   }
 
+  function start() {
+    if (CLOUD && !DATA) bootCloud(); else init();
+  }
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
+    document.addEventListener("DOMContentLoaded", start);
   } else {
-    init();
+    start();
   }
 })();

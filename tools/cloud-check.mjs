@@ -74,7 +74,7 @@ await send("Network.enable");
 await send("Network.clearBrowserCookies");
 
 await send("Page.navigate", { url: BASE + "/?cloudcheck=1" });
-const loaded = await waitFor(`document.querySelector('.demo-chip')?.textContent.trim()==='云端数据' && document.querySelectorAll('#rankList .card').length===20`, 10000);
+const loaded = await waitFor(`document.querySelector('.demo-chip')?.textContent.trim()==='云端数据' && document.querySelectorAll('#rankList .card').length===20`, 15000);
 ok(loaded, "云端站点加载：云端数据标识 + 日榜 20 张卡片");
 
 console.log("[1] 未登录状态");

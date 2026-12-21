@@ -30,6 +30,7 @@ cp .env.example .env        # 填入 GITHUB_TOKEN 与 LLM_API_KEY
 - **架构**：Cloudflare Workers 托管静态前端（`index.html` + `assets/`）+ 静态数据快照（`data/ranking.json`、`data/status.json`）+ 边缘 API；收藏与备注存入 Cloudflare D1 表 `favorites`。
 - **登录**：云端模式下，收藏/备注需要管理员账号 `airende` 登录（顶栏「登录」按钮，密码通过 Worker Secret `ADMIN_PASSWORD` 配置，会话是 HMAC 签名 HttpOnly Cookie，30 天有效）。未登录只能浏览，不能收藏；其他任何账号无法登录。
 - **只读快照**：云端隐藏「立即更新」按钮，`/api/refresh` 返回 403；更新数据时在本地跑 `.venv/bin/python -m backend.update`，再执行下面的重新部署。
+- **首屏加载**：云端无本地缓存时先展示骨架屏并拉取 `/api/ranking`（响应带 `Cache-Control: public, max-age=300, stale-while-revalidate=600`），加载完成再渲染真实榜单，不会先闪演示数据；已有缓存则秒开旧快照并后台刷新。
 - **重新部署**：
 
 ```bash

@@ -76,7 +76,7 @@ await send("Page.navigate",{url:BASE+"#board=rag"});
 await waitFor(`document.querySelector('.demo-chip')?.textContent.trim()==='实时数据'`, 8000);
 await sleep(400);
 m=await ev(`({active: document.querySelector('#boardRail .board-tab.is-active')?.textContent, title: document.querySelector('#listTitle').textContent, hash: location.hash})`);
-ok(m.active==="知识库/RAG" && m.title.startsWith("知识库 / RAG"),"刷新带 #board=rag 仍停留在 RAG 榜",m);
+ok(m.active==="RAG" && m.title.startsWith("知识库 / RAG"),"刷新带 #board=rag 仍停留在 RAG 榜",m);
 
 console.log("[6] 控制台错误");
 ok(errors.length===0,"无 JS 控制台错误",errors.slice(0,3));

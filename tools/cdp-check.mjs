@@ -141,7 +141,7 @@ ok(m.tabRows === 1, "1440 宽度下 11 个一级榜单单行显示", `rows=${m.t
 ok(m.activeBoards.join() === "daily", "默认选中日榜");
 ok(m.dataBoardCount === 11 && m.dataProjects === 160, "数据：11 个一级榜单、160 个项目", `${m.dataBoardCount} / ${m.dataProjects}`);
 ok(m.cards === 20 && m.newCount === 6, "日榜渲染 Top 20，含 6 个新上榜", String(m.cards));
-ok(m.meta === "对比昨日榜单 · 20 个项目 · 6 个新上榜", "榜单头信息：对比昨日榜单 · 20 个项目 · 6 个新上榜", m.meta);
+ok(m.meta === "对比昨日榜单 · 20 个项目", "榜单头信息：对比昨日榜单 · 20 个项目（新上榜数量交给变化播报，不重复展示）", m.meta);
 ok(m.full >= 4, "首屏（900 高）完整展示 ≥4 张卡片", `完整=${m.full}，首卡 top=${m.firstTop}，卡高=${m.cardH}`);
 ok(m.sw === m.cw && m.overflow.length === 0, "桌面端无横向溢出/越界元素", `${m.sw}/${m.cw} ${m.overflow.join(", ")}`);
 ok(m.h1 === 1, "唯一 h1");
@@ -173,7 +173,7 @@ m = await evaluate(`(() => {
 })()`);
 ok(m.cards === 20 && m.cats.length === 1 && m.cats[0] === "知识库 / RAG", "切换到「知识库/RAG」：Top 20 且全部属于该分类", JSON.stringify({ cards: m.cards, cats: m.cats }));
 ok(m.title === "知识库 / RAG · Top 20" && m.eyebrow === "CATEGORY · RAG", "标题/眉标随一级榜单切换", `${m.title} | ${m.eyebrow}`);
-ok(m.meta === "对比上次快照 · 20 个项目 · 4 个新上榜" && m.newCount === 4, "分类榜有独立快照头信息：对比上次快照 · 4 个新上榜", m.meta);
+ok(m.meta === "对比上次快照 · 20 个项目" && m.newCount === 4, "分类榜有独立快照头信息：对比上次快照 · 20 个项目 / 4 个新上榜卡片", m.meta);
 ok(m.active.join() === "rag" && m.pressed === 1 && m.hasDaily, "仅 rag 一个一级榜单处于选中态（日榜已取消选中）");
 ok(m.firstRepo === "ragflow" && m.firstDelta.includes("delta-new"), "RAG 榜榜首为 ragflow 且为本榜新上榜", `${m.firstRepo} / ${m.firstDelta}`);
 const ragMem0 = await evaluate(`(() => {
@@ -205,7 +205,7 @@ await sleep(200);
 
 await clickBoard("weekly");
 m = await evaluate(`({cards: document.querySelectorAll('#rankList .card').length, title: document.querySelector('#listTitle').textContent, eyebrow: document.querySelector('#listEyebrow').textContent, first: document.querySelector('#rankList .repo-name').textContent, newCount: document.querySelectorAll('.delta-new').length, meta: document.querySelector('#listMeta').textContent})`);
-ok(m.cards === 20 && m.title === "周榜 · Top 20" && m.first === "ollama" && m.newCount === 5 && m.meta === "对比上周榜单 · 20 个项目 · 5 个新上榜", "切换到周榜：Top 20 / 榜首 ollama / 5 个新上榜 / 对比上周榜单", JSON.stringify(m));
+ok(m.cards === 20 && m.title === "周榜 · Top 20" && m.first === "ollama" && m.newCount === 5 && m.meta === "对比上周榜单 · 20 个项目", "切换到周榜：Top 20 / 榜首 ollama / 5 个新上榜 / 对比上周榜单", JSON.stringify(m));
 await shot("desktop-weekly.png");
 await clickBoard("monthly");
 m = await evaluate(`({title: document.querySelector('#listTitle').textContent, first: document.querySelector('#rankList .repo-name').textContent, newCount: document.querySelectorAll('.delta-new').length, cards: document.querySelectorAll('#rankList .card').length, meta: document.querySelector('#listMeta').textContent})`);

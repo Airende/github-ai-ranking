@@ -270,7 +270,7 @@ ok(m.chipTitle.includes("GitHub Trending") && m.chipTitle.includes("DeepSeek"), 
 ok(m.cards === 20 && m.title === "日榜 · Top 20", "日榜渲染 20 张卡片");
 ok(m.first === payload.rankings.daily[0].id, "首张卡片是接口返回的第 1 名", m.first);
 ok(m.growth.startsWith("+"), "首张卡片涨星为真实正数", m.growth);
-ok(m.meta.includes("20 个项目") && m.meta.includes("个新上榜"), "列表头信息随真实数据更新", m.meta);
+ok(m.meta.includes("20 个项目") && !m.meta.includes("个新上榜"), "列表头信息随真实数据更新且不再重复新上榜数量", m.meta);
 ok(m.lastUpdate.trim() === payload.meta.lastUpdate.slice(0, 16).replace("T", " "), "顶部「上次更新」= 服务端 lastUpdate", m.lastUpdate);
 ok(m.tabs === 13, "13 个一级榜单标签");
 ok(m.demoNote === true && m.liveNote === false, "页脚切换为实时数据说明");
