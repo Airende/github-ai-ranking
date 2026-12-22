@@ -28,7 +28,8 @@ cp .env.example .env        # 填入 GITHUB_TOKEN 与 LLM_API_KEY
 备用 workers.dev 地址：<https://github-ai-ranking.speedreadingstudio.workers.dev>（国内网络被污染，仅作海外/代理备用）
 
 - **架构**：Cloudflare Workers 托管静态前端（`index.html` + `assets/`）+ 静态数据快照（`data/ranking.json`、`data/status.json`）+ 边缘 API；收藏与备注存入 Cloudflare D1 表 `favorites`。
-- **登录**：云端模式下，收藏/备注需要管理员账号 `airende` 登录（顶栏「登录」按钮，密码通过 Worker Secret `ADMIN_PASSWORD` 配置，会话是 HMAC 签名 HttpOnly Cookie，30 天有效）。未登录只能浏览，不能收藏；其他任何账号无法登录。
+- **游客模式（默认）**：站点不开放注册与账号登录，访客的收藏与备注直接存在浏览器 `localStorage`（键 `aihn-favs-v2`），带备注、可编辑、可导出备份；收藏弹层、收藏夹顶部提醒条、toast 与空状态都会提示「只保存在本机浏览器，清除浏览器数据/换设备会丢失」。点顶栏「登录」会弹出「暂不支持注册，目前仅支持游客模式」的说明。
+- **管理员登录**：说明弹层底部保留「管理员登录」入口，账号 `airende` 仍可正常登录（密码通过 Worker Secret `ADMIN_PASSWORD` 配置，会话是 HMAC 签名 HttpOnly Cookie，30 天有效）；登录后收藏/备注改为云端 D1 同步，退出后回到游客模式并恢复本机收藏。
 - **只读快照**：云端隐藏「立即更新」按钮，`/api/refresh` 返回 403；更新数据时在本地跑 `.venv/bin/python -m backend.update`，再执行下面的重新部署。
 - **首屏加载**：云端无本地缓存时先展示骨架屏并拉取 `/api/ranking`（响应带 `Cache-Control: public, max-age=300, stale-while-revalidate=600`），加载完成再渲染真实榜单，不会先闪演示数据；已有缓存则秒开旧快照并后台刷新。
 - **重新部署**：
@@ -135,7 +136,7 @@ node tools/refresh-ui-check.mjs                   # 实时模式：浏览器里�
 node tools/ui-features-check.mjs                  # 实时模式：全库搜索 / 随机逛逛 / URL 深链（约 10 秒）
 .venv/bin/python -m backend.rebuild              # 改了榜单排序规则后：用库里缓存离线重算周/月榜快照（不耗 GitHub 配额）
 .venv/bin/python -m backend.resummarize          # 重写全部 AI 项目的中文简介（约 3–5 分钟，自动备份旧文案）
-CLOUD_PW='管理员密码' node tools/cloud-check.mjs   # 云端站点：登录/错误密码/云端收藏与备注/刷新恢复/退出登录
+CLOUD_BASE=https://github-ranking.airende.vip CLOUD_PW='管理员密码' node tools/cloud-check.mjs   # 云端站点：游客模式（登录提示/本机收藏/刷新恢复）+ 管理员登录（云端同步/清理测试项/退出回游客）
 node tools/cdp-check.mjs                          # 演示模式兜底（静态 8899 或 file://，无需后端）
 AIHN_BASE="http://127.0.0.1:8000/" node tools/contrast-check.mjs      # 对比度审计（实时）
 node tools/contrast-check.mjs                     # 对比度审计（演示，8899）
@@ -144,7 +145,7 @@ python3 .../corporate-site-builder/scripts/verify_site.py .   # 站点结构校�
 
 ## 已知边界
 
-- **收藏夹 / 备注**仍存浏览器 `localStorage`（键 `aihn-favs-v2`），规划中的「收藏入库 SQLite」尚未接；导出 JSON 备份可用。
+- **收藏夹 / 备注**：游客模式存浏览器 `localStorage`（键 `aihn-favs-v2`），换设备或清除浏览器数据会丢失，可用收藏夹的「导出备份」留 JSON；仅管理员登录后走云端 D1。
 - **演示兜底** `assets/data.js` 仍是旧版 11 榜示例（不含「上升最快」「新星榜」、无 spark / 可玩性 / 变化播报），只在没有后端时出现；连上后端后 13 个榜单与全部新功能生效（全库搜索仅实时模式提供）。
 - **一次更新耗时**：候选池复用时约 2–4 分钟；首次或候选池过期（含 48 条分类检索 + 6 条新库检索）更久；全库摘要首次补齐约多 2–4 分钟。受 GitHub API 5000 次/小时配额约束，更新前会检查剩余配额。
 - **分类与 AI 判定**由大模型完成并缓存，个别边界项目（如带 AI 能力的通用工具）归类可能与直觉不同。

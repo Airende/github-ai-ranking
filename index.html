@@ -185,6 +185,12 @@
 
     <!-- ========== 榜单列表 ========== -->
     <section id="rank-panel" class="panel" aria-label="项目榜单">
+      <div class="guest-banner" id="guestBanner" hidden>
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+        </svg>
+        <p><strong>游客模式</strong>：收藏与备注只保存在本机浏览器，不会上传服务器。清除浏览器数据、换设备或使用无痕窗口会丢失；需要留存可点上方「导出备份」。</p>
+      </div>
       <ol class="rank-list" id="rankList"></ol>
       <div class="empty" id="emptyState" hidden></div>
 
@@ -237,15 +243,37 @@
     </div>
   </div>
 
-  <!-- 云端登录弹层 -->
+  <!-- 游客模式说明弹层（点击「登录」时出现） -->
+  <div class="modal" id="guestModal" hidden>
+    <div class="modal-backdrop" data-close-modal="guest"></div>
+    <div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="guestTitle">
+      <button type="button" class="modal-close" data-close-modal="guest" aria-label="关闭">×</button>
+      <div class="modal-head">
+        <p class="eyebrow">GUEST MODE · 游客模式</p>
+        <h3 class="modal-title" id="guestTitle">暂不支持注册</h3>
+        <p class="modal-sub">本站不开放注册与账号登录，目前仅支持游客模式：收藏和备注直接保存在你当前使用的浏览器里，不需要账号。</p>
+      </div>
+      <ul class="guest-points">
+        <li>收藏与备注保存在本机浏览器，刷新或重新打开页面都还在</li>
+        <li>不会上传服务器；换设备、换浏览器或无痕窗口看不到这些收藏</li>
+        <li>清除浏览器数据（站点数据 / 缓存）后会丢失，建议在收藏夹里「导出备份」</li>
+      </ul>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" data-modal-act="guest-ok">知道了，继续逛</button>
+        <button type="button" class="btn-ghost" id="adminLoginLink">管理员登录</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理员登录弹层（仅站点管理员使用，游客无需登录） -->
   <div class="modal" id="loginModal" hidden>
     <div class="modal-backdrop" data-close-modal="login"></div>
     <div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
       <button type="button" class="modal-close" data-close-modal="login" aria-label="关闭">×</button>
       <div class="modal-head">
-        <p class="eyebrow">云端账号</p>
-        <h3 class="modal-title" id="loginTitle">登录 Airende</h3>
-        <p class="modal-sub">登录后收藏与备注保存在云端，只有 Airende 账号可以查看和修改。</p>
+        <p class="eyebrow">ADMIN LOGIN · 管理员</p>
+        <h3 class="modal-title" id="loginTitle">管理员登录</h3>
+        <p class="modal-sub">仅站点管理员使用。普通访客无需登录，直接用游客模式即可；登录后收藏与备注将同步到云端。</p>
       </div>
       <form id="loginForm" class="login-form" autocomplete="off">
         <label class="login-field" for="loginUser">
@@ -274,6 +302,7 @@
         <p class="eyebrow">收藏项目</p>
         <h3 class="modal-title" id="favModalTitle">收藏 <span class="fav-repo" id="favModalRepo"></span></h3>
         <p class="modal-sub">记下打算用它来做什么，以后在收藏夹里一眼就能想起。不写也可以，之后随时能补。</p>
+        <p class="modal-tip" id="favModalTip">游客模式：收藏与备注只保存在本机浏览器，不会上传服务器。</p>
       </div>
       <form id="favForm" class="login-form fav-form" autocomplete="off">
         <label class="login-field" for="favNoteInput">

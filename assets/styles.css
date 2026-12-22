@@ -617,6 +617,18 @@ body.is-booting .list-head::after {
 .sk-num { width: 56px; height: 22px; }
 .sk-spark { width: 60px; height: 22px; border-radius: 4px; }
 
+/* 收藏夹顶部「游客模式」提醒条 */
+.guest-banner {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin: 0 0 12px; padding: 10px 12px;
+  border: 1px solid var(--tint-strong); border-radius: 12px;
+  background: var(--tint); color: var(--ink-2);
+}
+.guest-banner[hidden] { display: none; }
+.guest-banner .ico { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 2px; color: var(--primary); }
+.guest-banner p { margin: 0; font-size: 12.5px; line-height: 1.65; }
+.guest-banner strong { color: var(--primary); font-weight: 700; }
+
 /* ---------- 7. 空状态 / 静态兜底 ---------- */
 .empty {
   display: flex; flex-direction: column; align-items: center; gap: 10px;
@@ -779,6 +791,16 @@ body.is-booting .list-head::after {
 .modal-actions .btn-ghost.is-on .ico { fill: currentColor; }
 .modal-dialog-sm { width: min(440px, 100%); }
 .modal-sub { margin-top: 6px; font-size: 13px; line-height: 1.6; color: var(--sub); }
+.modal-tip {
+  margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+  background: var(--tint); color: var(--ink-2); font-size: 12.5px; line-height: 1.6;
+}
+.guest-points {
+  margin: 14px 0 0; padding: 12px 14px 12px 30px; list-style: disc;
+  display: grid; gap: 7px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--line);
+}
+.guest-points li { font-size: 13px; line-height: 1.6; color: var(--ink-2); }
 .login-form { margin-top: 16px; display: grid; gap: 12px; }
 .login-field { display: grid; gap: 5px; font-size: 12px; font-weight: 600; color: var(--sub); }
 .login-field input {
@@ -851,6 +873,8 @@ body.is-booting .list-head::after {
   .board-tab { scroll-snap-align: start; }
 
   .list-head { align-items: center; margin: 18px 2px 10px; }
+  .guest-banner { padding: 9px 10px; margin-bottom: 10px; }
+  .guest-banner p { font-size: 12px; }
   .list-title { font-size: 19px; }
 
   .card {
