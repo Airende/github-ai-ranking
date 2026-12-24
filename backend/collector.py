@@ -157,8 +157,10 @@ def _classify_pool(llm: LLMClient | None, pool: dict[str, dict]) -> None:
 def _summarize_ranked(llm: LLMClient | None, repo_ids: list[int]) -> None:
     if llm is None:
         return
+    # 只给「还没有中文简介的新项目」调用 AI；已有 desc_zh 的项目按 repo_id 永久复用历史简介
     missing = db.get_missing_summary(repo_ids)
     if not missing:
+        log.info("summary: %d repos all reuse cached summaries, skip LLM", len(repo_ids))
         return
     items = [{
         "full_name": r["full_name"], "description": r["description"],
@@ -166,6 +168,7 @@ def _summarize_ranked(llm: LLMClient | None, repo_ids: list[int]) -> None:
     } for r in missing if (r["description"] or r["topics"])]
     if not items:
         return
+    log.info("summary: %d new repos need LLM, %d repos reuse cached", len(items), max(len(repo_ids) - len(items), 0))
     by_name = {r["full_name"]: r["repo_id"] for r in missing}
     pending = items
     for attempt in range(3):

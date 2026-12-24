@@ -61,7 +61,7 @@ CLOUDFLARE_ACCOUNT_ID=b97da3f096a22feecf03237863600ca4 npx wrangler deploy   # �
 - **元数据**：GitHub REST API（Star、语言、Topics、最近推送时间、创建时间、描述）。
 - **涨星**：`GET /repos/{owner}/{repo}/stargazers/history`（按周聚合、含每日新增），统计完整自然日，不含当天未结算数据。
 - **跨榜去重**：日榜 / 周榜 / 月榜三榜互不重复（当前各 20 条、合计 60 个不同项目）。周榜剔除当日日榜已上榜项目，月榜再剔除周榜项目，榜内名次仍按各自涨星降序；`boards[]` 的 `weekly` / `monthly` 带 `note` 说明，页面榜单头部会展示。分类榜、上升最快、新星榜不受影响。
-- **AI 判定 / 分类 / 中文简介 / 3 个辅助标签**：DeepSeek `deepseek-chat`（OpenAI 兼容接口）。**简介是 2–3 句、95–140 字左右的通俗中文**（讲清「它是什么、给谁用、能做什么、怎么上手」，术语顺手解释），标签 3 个；覆盖**全部判定为 AI 的项目**（全库搜索也能看到中文），结果按 `repo_id` 永久缓存；接口异常时自动回退英文原简介与规则分类。旧简介可用 `python -m backend.resummarize` 全量重写（自动备份到 `data/backups/`）。
+- **AI 判定 / 分类 / 中文简介 / 3 个辅助标签**：DeepSeek `deepseek-chat`（OpenAI 兼容接口）。**简介是 1 句话、30–60 字左右的简洁中文**（讲清「它是什么、能帮谁解决什么问题」，不堆术语、不写套话），标签 3 个；覆盖**全部判定为 AI 的项目**（全库搜索也能看到中文），结果按 `repo_id` 永久缓存——每日更新只为**新出现的项目**调用 AI 生成简介，已有项目直接复用历史简介（`collector._summarize_ranked` 只处理 `desc_zh` 为空的项目）；接口异常时自动回退英文原简介与规则分类。改风格后可用 `python -m backend.resummarize` 全量重写（自动备份到 `data/backups/`，校验范围 24–80 字）。
 - **7 天柱状图（`spark`）**：同一份 Star 历史里取最近 7 个完整自然日的每日新增，存到 `projects.spark`；日榜的末柱 = 当日涨星，周榜/分类榜 7 柱之和 = 近 7 天涨星。
 - **可玩性特征（`features`）**：对入榜项目逐个读 README（`GET /repos/{o}/{r}/readme`，raw），由 DeepSeek 判断 6 个布尔特征，按 `repo_id` 永久缓存（当前覆盖入榜 176 个，166 个至少命中 1 项：本地可跑 150 / 免 API Key 120 / 支持中文 69 / 完整应用 63 / 扩展·MCP 54 / 有 Demo 34）；未命中任何特征的卡片不展示徽章。
 - **全库搜索**：`/api/ranking` 的 `projects` 包含全部 AI 项目（当前 **1010 个**，gzip 后约 140 KB）；`meta.libraryCount` 给出总数。全库搜索按 `g7`（近 7 天新增）排序，不显示升降；前端最多渲染前 100 条。

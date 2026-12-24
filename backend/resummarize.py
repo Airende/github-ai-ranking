@@ -1,9 +1,10 @@
-"""离线重写全部 AI 项目的中文简介（详细易懂版）：只调用 DeepSeek，不访问 GitHub。
+"""离线重写全部 AI 项目的中文简介（简洁版）：只调用 DeepSeek，不访问 GitHub。
 
 - 覆盖对象：projects 表中 is_ai=1 且分类有效的全部 AI 项目（没有原始简介/topics 的跳过，保留旧文案）；
 - 先备份旧简介到 data/backups/summary_*.json；
-- 新简介不合格（长度 80–160 字、必须中文、3 个中文标签）时保留旧文案，并在后续轮次用更小批次重试；
+- 新简介不合格（长度 24–80 字、必须中文、3 个中文标签）时保留旧文案，并在后续轮次用更小批次重试；
 - 已写入 DB 的 desc_zh / tags 会被下次 /api/ranking 与云端导出直接使用。
+- 日常更新只给「还没有中文简介的新项目」调用 AI，已有简介按 repo_id 永久复用（见 collector._summarize_ranked）。
 
 用法：.venv/bin/python -m backend.resummarize [--limit N] [--workers 5] [--batch 5]
 """
