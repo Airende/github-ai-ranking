@@ -326,6 +326,8 @@ svg.ico.ico-sun { display: none; }
   font-family: inherit; font-size: 13.5px; color: var(--ink);
 }
 .search input::placeholder { color: var(--faint); }
+/* 聚焦高亮只由外层 .search 容器承担，避免输入框再叠一圈内框 */
+.search input:focus, .search input:focus-visible { outline: none; box-shadow: none; border-radius: 0; }
 .search input::-webkit-search-cancel-button { display: none; }
 .search kbd {
   flex: 0 0 auto; margin-left: 6px; padding: 1px 6px; border-radius: 5px;
