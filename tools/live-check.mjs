@@ -95,7 +95,7 @@ console.log(`  新星榜第 1：${newstar[0].id} +${Math.round(newstar[0].rate *
 /* 中文摘要 / 标签 / 真实元数据 */
 const entries = Object.entries(payload.projects);
 const zh = /[\u4e00-\u9fff]/;
-ok(entries.every(([, p]) => zh.test(p.desc) && p.desc.length >= 80 && p.desc.length <= 160), "全部项目简介为 80–160 字的中文简介（详细易懂版）", entries.filter(([, p]) => p.desc.length < 80 || p.desc.length > 160).slice(0, 3).map(([k, p]) => k + ":" + p.desc.length));
+ok(entries.every(([, p]) => zh.test(p.desc) && p.desc.length >= 24 && p.desc.length <= 80), "全部项目简介为 24–80 字的中文简介（简洁版）", entries.filter(([, p]) => p.desc.length < 24 || p.desc.length > 80).slice(0, 3).map(([k, p]) => k + ":" + p.desc.length));
 ok(entries.every(([, p]) => p.tags.length === 3 && p.tags.every((t) => t.length >= 1 && t.length <= 16) && p.tags.some((t) => zh.test(t))), "全部项目有 3 个标签（不全为英文，且无被截断的半截词）");
 ok(entries.every(([, p]) => typeof p.descEn === "string" && p.stars > 0 && /^\d{4}-\d{2}-\d{2}T/.test(p.updated)), "保留英文原简介字段、总 Star 与最近推送时间");
 ok(entries.filter(([, p]) => p.descEn).length >= entries.length - 5, "英文原简介绝大多数非空（极少数仓库 GitHub 上本就没填 description）", entries.filter(([, p]) => !p.descEn).length + " 个为空");
@@ -361,7 +361,7 @@ ok(m.first === payload.rankings.newstar[0].id, "与接口 newstar 榜第 1 名�
 ok(m.allPct === true, "新星榜卡片主指标为「7 天涨速 +N%」");
 await shot("live-desktop-newstar.png");
 
-// 回到日榜：柱状图、变化播报、可玩性筛选、全库搜索、随机逛逛
+// 回到日榜：柱状图、变化播报、可玩性筛选、本榜搜索、随机逛逛
 await clickBoard("daily");
 m = await evaluate(`(() => {
   const cards = [...document.querySelectorAll('#rankList .card')];
@@ -386,28 +386,16 @@ ok(m.fixBtns === 0, "卡片不再带分类纠错入口", m.fixBtns);
 await shot("live-desktop-features.png");
 
 
-// 全库搜索
-await evaluate(`document.querySelector('#libToggle').click()`);
-await sleep(500);
-m = await evaluate(`(() => ({
-  title: document.querySelector('#listTitle').textContent,
-  cards: document.querySelectorAll('#rankList .card').length,
-  label: document.querySelector('#rankList .stat-label')?.textContent,
-  delta: document.querySelectorAll('#rankList .delta').length,
-  meta: document.querySelector('#listMeta').textContent
-}))()`);
-ok(m.title === `全库搜索 · ${payload.meta.libraryCount} 个 AI 项目` && m.cards === 100, "全库搜索：标题显示全库项目数，最多渲染前 100 条", JSON.stringify({ title: m.title, cards: m.cards }));
-ok(m.label === "近 7 天新增" && m.delta === 0, "全库搜索卡片不显示升降、指标为「近 7 天新增」");
-const libKw = payload.projects[payload.rankings.agent[0].id].tags[0].slice(0, 2);
-await evaluate(`(() => { const i = document.querySelector('#searchInput'); i.value = ${JSON.stringify(libKw)}; i.dispatchEvent(new Event('input', {bubbles:true})); })()`);
+// 本榜内搜索（已移除「全库搜索」入口，搜索只在当前榜单内生效）
+ok(await evaluate(`!document.querySelector('#libToggle')`), "页面已无「全库搜索」入口");
+const dailyRepo = payload.rankings.daily[0].id.split('/').slice(1).join('/');
+await evaluate(`(() => { const i = document.querySelector('#searchInput'); i.value = ${JSON.stringify(dailyRepo)}; i.dispatchEvent(new Event('input', {bubbles:true})); })()`);
 await sleep(450);
-m = await evaluate(`({ cards: document.querySelectorAll('#rankList .card').length, meta: document.querySelector('#listMeta').textContent })`);
-ok(m.cards >= 1 && m.meta.includes("匹配"), `全库内搜索「${libKw}」有结果`, m.meta);
+m = await evaluate(`({ cards: document.querySelectorAll('#rankList .card').length, meta: document.querySelector('#listMeta').textContent, title: document.querySelector('#listTitle').textContent })`);
+ok(m.cards === 1 && m.meta.includes("显示 1 / 20") && m.title === "日榜 · Top 20", `本榜搜索「${dailyRepo}」命中 1 条并保留榜单标题`, m.meta);
 await evaluate(`document.querySelector('#searchClear').click()`);
-await sleep(250);
-await evaluate(`document.querySelector('#libToggle').click()`);
-await sleep(450);
-ok(await evaluate(`document.querySelector('#listTitle').textContent === "日榜 · Top 20" && document.querySelectorAll('#rankList .card').length === 20`), "关闭全库搜索回到日榜");
+await sleep(350);
+ok(await evaluate(`document.querySelector('#listTitle').textContent === "日榜 · Top 20" && document.querySelectorAll('#rankList .card').length === 20`), "清空搜索回到完整日榜");
 
 // 随机逛逛
 await evaluate(`document.querySelector('#randomBtn').click()`);

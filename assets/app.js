@@ -5,7 +5,7 @@
  *
  * 榜单模型：13 个平级的一级榜单（日榜 / 周榜 / 月榜 / 上升最快 / 新星榜 + 8 个 AI 分类榜），
  * 每个榜单在 rankings[boardId] 下各自独立保存 Top 20 与周期快照（delta / 新上榜）。
- * 另有：全库搜索（全部 AI 项目）、7 天迷你柱状图、可玩性筛选、榜单变化播报、
+ * 另有：7 天迷你柱状图、可玩性筛选、榜单变化播报、
  * 随机逛逛、URL 记住当前榜单（#board=xxx）。
  * 收藏夹、备注默认保存在浏览器 localStorage（游客模式，无需登录）；
  * 站点管理员登录后改走云端同步（仅 /api/favs，对应 CLOUD 模式）。
@@ -45,7 +45,7 @@
   var BOARDS = DATA ? DATA.boards : [];
   var BOARD_IDS = BOARDS.map(function (b) { return b.id; });
   var MAX_NOTE = 120;
-  var LIB_BOARD = "__library"; // 全库搜索收藏时记录的来源标识
+  var LIB_BOARD = "__library"; // 历史版本全库搜索收藏时记录的来源标识（仅用于兼容旧收藏展示）
   var DEFAULT_FEATURES = [
     { key: "demo", name: "有 Demo", desc: "README 提供可直接在线体验的 Demo / Playground，或本身就是打开即用的网页应用" },
     { key: "local", name: "本地可跑", desc: "提供可安装在自己电脑上使用的软件/工具/库（桌面客户端、CLI、Docker、pip/npm 安装等）" },
@@ -84,7 +84,6 @@
     query: "",
     newOnly: false,
     favOnly: false,
-    fullSearch: false,      // 全库搜索：不限当前榜单，搜索全部 AI 项目
     randomId: null,
     favModalId: null,       // 「收藏并写备注」弹层中的项目 id
     user: null,             // 已登录的站点管理员（仅 CLOUD 模式，固定为 airende）；空 = 游客模式
@@ -494,18 +493,6 @@
         return { id: f.id, p: DATA.projects[f.id], fav: f, rank: i + 1, growth: f.growth, rate: f.rate, board: f.board };
       });
     }
-    if (state.fullSearch) {
-      /* 全库搜索：不限榜单，遍历全部 AI 项目（实时数据下是全部被判定为 AI 的仓库），按近 7 天新增排序 */
-      var all = Object.keys(DATA.projects).map(function (id) {
-        var p = DATA.projects[id];
-        return { id: id, p: p, rank: 0, growth: p.g7 || 0, rate: p.rate, noDelta: true, lib: true };
-      });
-      all.sort(function (a, b) {
-        return (b.growth || 0) - (a.growth || 0) || ((b.p.stars || 0) - (a.p.stars || 0)) || a.id.localeCompare(b.id);
-      });
-      all.forEach(function (it, i) { it.rank = i + 1; });
-      return all;
-    }
     return (DATA.rankings[state.board] || []).map(function (r, i) {
       return { id: r.id, p: DATA.projects[r.id], rank: i + 1, growth: r.growth, rate: r.rate, delta: r.delta };
     });
@@ -525,7 +512,7 @@
     var tokens = searchTokens();
     return items.filter(function (it) {
       if (state.view === "rank") {
-        if (!state.fullSearch && state.newOnly && it.delta !== null) return false;
+        if (state.newOnly && it.delta !== null) return false;
         if (state.favOnly && !isFav(it.id)) return false;
       }
       return matchesQuery(it, tokens);
@@ -534,15 +521,11 @@
   function filtersActive() {
     if (state.query.trim()) return true;
     if (state.view === "rank" && state.favOnly) return true;
-    if (state.view === "rank" && !state.fullSearch && state.newOnly) return true;
+    if (state.view === "rank" && state.newOnly) return true;
     return false;
   }
-  /* 收藏时记录当前榜单（或全库）的独立快照（新增 Star + 所属榜单），便于收藏夹内展示 */
+  /* 收藏时记录当前榜单的独立快照（新增 Star + 所属榜单），便于收藏夹内展示 */
   function snapshotFor(id) {
-    if (state.fullSearch) {
-      var lp = DATA.projects[id] || {};
-      return { growth: lp.g7 || 0, board: LIB_BOARD };
-    }
     var cur = (DATA.rankings[state.board] || []).filter(function (r) { return r.id === id; })[0];
     if (cur) return { growth: cur.growth, rate: cur.rate, board: state.board };
     for (var i = 0; i < BOARD_IDS.length; i++) {
@@ -617,19 +600,13 @@
       var wrap = search.closest(".search");
       if (wrap) wrap.classList.toggle("has-value", search.value.length > 0);
     }
-    var libBtn = $("#libToggle");
-    if (libBtn) {
-      libBtn.setAttribute("aria-pressed", String(state.fullSearch));
-      libBtn.classList.toggle("is-active", state.fullSearch);
-      libBtn.hidden = !LIVE;
-    }
     var newOnly = $("#newOnly");
     if (newOnly) {
       newOnly.checked = state.newOnly;
-      newOnly.disabled = favView || state.fullSearch;
+      newOnly.disabled = favView;
       var newLabel = newOnly.closest(".toggle");
-      /* 收藏夹与全库搜索不绑定单一榜单，隐藏「仅看本榜新上榜」 */
-      if (newLabel) newLabel.hidden = favView || state.fullSearch;
+      /* 收藏夹不绑定单一榜单，隐藏「仅看本榜新上榜」 */
+      if (newLabel) newLabel.hidden = favView;
     }
     var favOnly = $("#favOnly");
     if (favOnly) {
@@ -649,7 +626,7 @@
   function renderBrief() {
     var bar = $("#briefBar");
     if (!bar) return;
-    if (state.view !== "rank" || state.fullSearch || !DATA.changes) { bar.hidden = true; return; }
+    if (state.view !== "rank" || !DATA.changes) { bar.hidden = true; return; }
     var c = DATA.changes[state.board];
     if (!c) { bar.hidden = true; return; }
     var parts = [];
@@ -739,16 +716,15 @@
     if (animate) style.push("animation-delay: " + Math.min(index, 8) * 22 + "ms");
 
     var favOn = isFav(id);
-    var libMode = !isFavView && state.fullSearch;
     var favLib = isFavView && item.fav && item.fav.board === LIB_BOARD;
     var metricBoard = isFavView ? boardMeta(item.fav.board) : boardMeta(state.board);
     var rateBoard = !!(metricBoard && metricBoard.metric === "rate"); // 「上升最快」「新星榜」按涨速排名
-    var hasRate = !libMode && !favLib && rateBoard && typeof item.rate === "number" && isFinite(item.rate);
+    var hasRate = !favLib && rateBoard && typeof item.rate === "number" && isFinite(item.rate);
     var growthLabel, growthTitle, growthText, rateCls = "";
-    if (libMode || favLib) {
+    if (favLib) {
       growthLabel = "近 7 天新增";
       growthText = fmtGrowth(item.growth);
-      growthTitle = (favLib ? "收藏时全库中的近 7 天新增 Star：" : "近 7 天新增 Star（全库项目按近 7 天新增排序）：") + item.growth;
+      growthTitle = "收藏时全库中的近 7 天新增 Star：" + item.growth;
     } else if (hasRate) {
       /* 主指标：7 天涨速 = 近 7 天新增 ÷ 7 天前总 Star，大字显示百分比 */
       var baseStars = Math.max(item.p.stars - item.growth, 0);
@@ -772,9 +748,6 @@
     if (isFavView) {
       rankZone = '<div class="rank-zone"><span class="rank-num"><span class="hash">#</span>' + item.rank + "</span>" +
         '<span class="fav-flag">' + icon("bookmark") + "已收藏</span></div>";
-    } else if (libMode) {
-      rankZone = '<div class="rank-zone"><span class="rank-num' + (topN ? " rank-" + item.rank : "") + '">' +
-        '<span class="hash">#</span>' + item.rank + "</span></div>";
     } else {
       rankZone = '<div class="rank-zone"><span class="rank-num' + (topN ? " rank-" + item.rank : "") + '">' +
         '<span class="hash">#</span>' + item.rank + "</span>" + deltaHtml(item.delta) + "</div>";
@@ -867,19 +840,6 @@
       return;
     }
 
-    if (state.fullSearch) {
-      var libTotal = Object.keys(DATA.projects).length;
-      if (eyebrow) eyebrow.textContent = "FULL LIBRARY";
-      if (title) title.textContent = "全库搜索 · " + libTotal + " 个 AI 项目";
-      if (meta) {
-        meta.textContent = filtersActive()
-          ? "匹配 " + shown + " / " + libTotal + " 个 AI 项目" + (shown > 100 ? " · 仅显示前 100 个" : "")
-          : "不限当前榜单 · 按近 7 天新增 Star 排序" + (libTotal > 100 ? " · 显示前 100 个" : "");
-      }
-      if (exportBtn) exportBtn.hidden = true;
-      return;
-    }
-
     var board = boardMeta(state.board);
     var rowsNow = DATA.rankings[state.board] || [];
     var total = rowsNow.length;
@@ -928,8 +888,7 @@
 
     var dataset = buildDataset();
     var items = applyFilters(dataset);
-    /* 全库搜索时结果可能有几百条，最多渲染前 100 条避免页面过重 */
-    var shownItems = (state.fullSearch && items.length > 100) ? items.slice(0, 100) : items;
+    var shownItems = items;
 
     renderHead(items.length);
     var guestBanner = $("#guestBanner");
@@ -939,8 +898,6 @@
 
     if (state.view === "fav") {
       announce("收藏夹：" + state.favs.length + " 个收藏项目" + (filtersActive() ? "，当前显示 " + items.length + " 个" : ""));
-    } else if (state.fullSearch) {
-      announce("全库搜索：" + items.length + " 个 AI 项目");
     } else {
       announce(boardMeta(state.board).name + "：" + items.length + " 个项目");
     }
@@ -1108,7 +1065,6 @@
     state.editingNoteId = null;
     state.drafts = {};
     resetFilters();
-    if (next !== "rank") state.fullSearch = false;
     syncHash();
     renderAll(true);
     try { window.scrollTo(0, 0); } catch (e) {}
@@ -1128,26 +1084,13 @@
   /* 切换一级榜单：直接读取该榜自己的 rankings 与快照，不受其他榜单影响 */
   function setBoard(boardId) {
     if (BOARD_IDS.indexOf(boardId) === -1) return;
-    if (boardId === state.board && !state.fullSearch) return;
+    if (boardId === state.board) return;
     state.board = boardId;
-    state.fullSearch = false;
     state.editingNoteId = null;
     state.drafts = {};
     syncHash();
     renderAll(true);
     ensureActiveBoardVisible();
-    try { window.scrollTo(0, 0); } catch (e) {}
-  }
-
-  /* 全库搜索开关：打开后搜索 / 筛选作用于全部 AI 项目（按近 7 天新增排序） */
-  function setFullSearch(on) {
-    if (state.fullSearch === !!on) return;
-    if (on && !LIVE) return; // 演示数据没有 7 天新增数据，不提供全库搜索
-    state.fullSearch = !!on;
-    if (on) state.newOnly = false;
-    state.editingNoteId = null;
-    state.drafts = {};
-    renderAll(true);
     try { window.scrollTo(0, 0); } catch (e) {}
   }
 
@@ -1206,7 +1149,7 @@
         : (LIVE
           ? "数据来源：GitHub Trending 与 GitHub API（仓库元数据、按日 Star 历史）、DeepSeek 中文摘要与可玩性特征；" +
             BOARDS.length + " 个榜单各自独立快照，每日 " + (DATA.meta.autoUpdateAt || "04:30") + " 自动更新。"
-          : "当前展示内置示例数据（旧版示例，不含「上升最快」「新星榜」与全库搜索），尚未连上本地后端；在项目目录启动后端后刷新页面即可看到真实数据。");
+          : "当前展示内置示例数据（旧版示例，不含「上升最快」「新星榜」），尚未连上本地后端；在项目目录启动后端后刷新页面即可看到真实数据。");
     }
     var refreshBtn = $("#refreshBtn");
     if (refreshBtn && CLOUD) refreshBtn.hidden = true;
@@ -1214,9 +1157,6 @@
     var liveNote = $("#sourceLive"), demoNote = $("#sourceDemo");
     if (liveNote) liveNote.hidden = !LIVE;
     if (demoNote) demoNote.hidden = LIVE;
-    var libBtn = $("#libToggle");
-    if (libBtn) libBtn.hidden = !LIVE;
-    if (!LIVE && state.fullSearch) state.fullSearch = false;
   }
 
   function setRefreshBusy(on) {
@@ -1486,10 +1426,6 @@
       }
     });
 
-    // 全库搜索开关
-    var libBtn = $("#libToggle");
-    if (libBtn) libBtn.addEventListener("click", function () { setFullSearch(!state.fullSearch); });
-
     // 随机逛逛
     var randomBtn = $("#randomBtn");
     if (randomBtn) randomBtn.addEventListener("click", openRandom);
@@ -1685,6 +1621,10 @@
       BOARDS = DATA.boards;
       BOARD_IDS = BOARDS.map(function (b) { return b.id; });
       state.favs = loadFavs(); // DATA 就绪后读取游客模式的本机收藏
+      /* 首屏拿到真实数据后同步「上次更新」时间，并写入本地缓存供下次秒开 */
+      state.lastUpdate = new Date(payload.meta.lastUpdate);
+      if (isNaN(state.lastUpdate.getTime())) state.lastUpdate = new Date();
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(payload)); } catch (e) {}
       bootLoaded = true;
       document.body.classList.remove("is-booting");
       init();

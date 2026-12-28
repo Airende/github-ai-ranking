@@ -84,10 +84,10 @@ await send("Page.navigate", { url: BASE + "/?cloudcheck=1" });
 await waitFor(LOADED, 15000);
 
 console.log("[1] 游客模式：点击登录提示暂不支持注册");
-let m = await ev(`({authVisible: !document.querySelector('#authBtn').hidden, authText: document.querySelector('#authBtn').innerText.trim(), refreshHidden: document.querySelector('#refreshBtn').hidden, favCount: document.querySelector('#favCount').textContent, libVisible: !document.querySelector('#libToggle').hidden})`);
+let m = await ev(`({authVisible: !document.querySelector('#authBtn').hidden, authText: document.querySelector('#authBtn').innerText.trim(), refreshHidden: document.querySelector('#refreshBtn').hidden, favCount: document.querySelector('#favCount').textContent, libGone: !document.querySelector('#libToggle')})`);
 ok(m.authVisible && m.authText === "登录", "顶栏显示「登录」按钮", m.authText);
 ok(m.refreshHidden, "云端模式隐藏「立即更新」按钮");
-ok(m.libVisible, "全库搜索按钮可见");
+ok(m.libGone, "「全库搜索」入口已移除");
 ok(m.favCount === "0", "游客初始收藏数为 0", m.favCount);
 
 await click("#authBtn");

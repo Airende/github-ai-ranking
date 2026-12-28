@@ -126,7 +126,7 @@ for (const [label, theme, hash] of [["浅色 · 排行榜", "light", ""], ["深�
   totalFail += res.length;
 }
 if (LIVE) {
-  // 额外审计新功能界面：随机发现弹层 / 全库搜索
+  // 额外审计新功能界面：随机发现弹层
   await goto(BASE);
   await evaluate(`(() => new Promise((resolve) => { const t0 = Date.now(); (function tick(){ if (document.querySelector('.demo-chip')?.textContent.trim() === '实时数据' || Date.now() - t0 > 6000) resolve(); else setTimeout(tick, 150); })(); }))`);
   await evaluate(`document.querySelector('#randomBtn').click()`);
@@ -137,15 +137,6 @@ if (LIVE) {
   totalFail += res.length;
   await evaluate(`document.querySelector('#randomModal .modal-close').click()`);
   await sleep(250);
-
-  await evaluate(`document.querySelector('#libToggle').click()`);
-  await sleep(600);
-  res = await evaluate(AUDIT);
-  console.log(`\n[实时 · 全库搜索] 低对比度条目：${res.length}`);
-  res.forEach((r) => console.log("  ", JSON.stringify(r)));
-  totalFail += res.length;
-  await evaluate(`document.querySelector('#libToggle').click()`);
-  await sleep(450);
 
 }
 
