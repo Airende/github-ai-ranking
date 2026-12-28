@@ -1,0 +1,81 @@
+name: 每日更新榜单数据
+
+on:
+  schedule:
+    # GitHub Actions 使用 UTC：20:30 UTC = 北京时间次日 04:30
+    - cron: "30 20 * * *"
+  workflow_dispatch: # 也可以在 Actions 页面手动触发
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+jobs:
+  update-and-deploy:
+    name: 采集更新并部署到 Cloudflare
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 读取上次的榜单数据库
+        uses: actions/cache/restore@v4
+        with:
+          path: data/aihn.db
+          key: aihn-db-${{ github.run_id }}
+          restore-keys: |
+            aihn-db-
+
+      - name: 首次运行用种子库初始化
+        run: |
+          if [ ! -f data/aihn.db ]; then
+            mkdir -p data
+            gzip -dc data/seed/aihn.db.gz > data/aihn.db
+            echo "seeded from data/seed/aihn.db.gz"
+          else
+            echo "restored database from cache"
+          fi
+
+      - name: 采集并更新榜单数据
+        env:
+          GITHUB_TOKEN: ${{ secrets.AIHN_GITHUB_TOKEN }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+        run: python -m backend.update
+
+      - name: 保存榜单数据库（供下次更新复用历史简介与快照）
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/aihn.db
+          key: aihn-db-${{ github.run_id }}
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 生成云端静态快照
+        run: cd cloudflare && node prepare.mjs
+
+      - name: 部署到 Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: cloudflare
+          command: deploy

@@ -31,6 +31,7 @@ cp .env.example .env        # 填入 GITHUB_TOKEN 与 LLM_API_KEY
 - **游客模式（默认）**：站点不开放注册与账号登录，访客的收藏与备注直接存在浏览器 `localStorage`（键 `aihn-favs-v2`），带备注、可编辑、可导出备份；收藏弹层、收藏夹顶部提醒条、toast 与空状态都会提示「只保存在本机浏览器，清除浏览器数据/换设备会丢失」。点顶栏「登录」会弹出「暂不支持注册，目前仅支持游客模式」的说明。
 - **管理员登录**：说明弹层底部保留「管理员登录」入口，账号 `airende` 仍可正常登录（密码通过 Worker Secret `ADMIN_PASSWORD` 配置，会话是 HMAC 签名 HttpOnly Cookie，30 天有效）；登录后收藏/备注改为云端 D1 同步，退出后回到游客模式并恢复本机收藏。
 - **只读快照**：云端隐藏「立即更新」按钮，`/api/refresh` 返回 403；更新数据时在本地跑 `.venv/bin/python -m backend.update`，再执行下面的重新部署。
+- **自动更新（GitHub Actions）**：`.github/workflows/daily-update.yml` 每天 20:30 UTC（北京时间 04:30）自动执行「恢复榜单数据库 → `backend.update` 采集 → `prepare.mjs` 导出快照 → `wrangler deploy`」，也支持在 Actions 页面 `workflow_dispatch` 手动触发。数据库通过 `actions/cache` 在两次运行间复用（历史简介、Star 历史、周期快照都保留），首次运行用 `data/seed/aihn.db.gz` 初始化。需要仓库 Secrets：`AIHN_GITHUB_TOKEN`（GitHub API 令牌）、`LLM_API_KEY`（DeepSeek）、`CLOUDFLARE_API_TOKEN`（Workers 部署权限）、`CLOUDFLARE_ACCOUNT_ID`；Variables：`LLM_BASE_URL`、`LLM_MODEL`。
 - **首屏加载**：云端无本地缓存时先展示骨架屏并拉取 `/api/ranking`（响应带 `Cache-Control: public, max-age=300, stale-while-revalidate=600`），加载完成再渲染真实榜单，不会先闪演示数据；已有缓存则秒开旧快照并后台刷新。
 - **重新部署**：
 
