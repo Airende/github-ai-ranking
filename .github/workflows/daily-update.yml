@@ -18,6 +18,8 @@ jobs:
     name: 采集更新并部署到 Cloudflare
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -72,10 +74,15 @@ jobs:
       - name: 生成云端静态快照
         run: cd cloudflare && node prepare.mjs
 
+      - name: 提示缺少 Cloudflare 令牌
+        if: ${{ !env.CLOUDFLARE_API_TOKEN }}
+        run: echo "::warning::未配置仓库 Secret CLOUDFLARE_API_TOKEN，本次只更新并缓存了数据库，跳过了部署"
+
       - name: 部署到 Cloudflare Workers
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: b97da3f096a22feecf03237863600ca4
           workingDirectory: cloudflare
           command: deploy
